@@ -1,3 +1,4 @@
+import { lastCity, demoCount } from "./cities";
 import { z } from "zod";
 import { signedQuote, names } from "./offer";
 import { fromOffer, items, km, cities, Place } from "./catalog";
@@ -10,8 +11,8 @@ const stop = z.object({
 });
 export const schema = z
   .object({
-    origin: z.int().min(0).max(2).optional(),
-    city: z.int().min(0).max(2),
+    origin: z.int().min(0).max(lastCity).optional(),
+    city: z.int().min(0).max(lastCity),
     start: z.iso.date(),
     end: z.iso.date(),
     guests: z.int().min(1).max(4),
@@ -25,7 +26,11 @@ export const schema = z
       +new Date(t.end) - +new Date(t.start) <= 86400000 * 365 &&
       t.stops.every((s) => {
         if (!s.offer)
-          return s.id <= 9 && t.stops.every((other) => !other.offer);
+          return (
+            t.city < demoCount &&
+            s.id <= 9 &&
+            t.stops.every((other) => !other.offer)
+          );
         const q = s.offer.data;
         return (
           s.id === q.id &&
@@ -81,7 +86,7 @@ const rub = (amount: number) => ({
   currency: "RUB",
 });
 export function selected(t: Trip, en: boolean): Record<number, Place> {
-  const all = items(t.city, en);
+  const all = t.city < demoCount ? items(t.city, en) : [];
   return Object.fromEntries(
     t.stops.map((s) => [s.id, s.offer ? fromOffer(s.offer, en) : all[s.id]]),
   );

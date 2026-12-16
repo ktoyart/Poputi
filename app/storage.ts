@@ -1,5 +1,5 @@
 import { db } from "../lib/db";
-import { currentUser, secure } from "../lib/auth";
+import { currentUser, secure, storageEnabled } from "../lib/auth";
 import { calculate, type Trip } from "./plan/model";
 import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
@@ -53,6 +53,7 @@ export async function save(owner: string, kind: string, id: string, t: Trip) {
   return get(id);
 }
 export async function get(id: string) {
+  if (!storageEnabled) return null;
   return /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)
     ? db.poputiRecord.findUnique({ where: { id } })
     : null;

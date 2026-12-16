@@ -24,13 +24,7 @@ function useSource(source: Source, key: string, enabled: boolean) {
 
     // One request at a time per provider, including retries and pagination.
     async function run() {
-      if (
-        running ||
-        document.hidden ||
-        !navigator.onLine ||
-        ctrl.signal.aborted
-      )
-        return;
+      if (running || document.hidden || ctrl.signal.aborted) return;
       clearTimeout(timer);
       const index = pages.findIndex((p) => p.due <= Date.now());
       if (index < 0) {
@@ -68,8 +62,17 @@ function useSource(source: Source, key: string, enabled: boolean) {
         };
       }
       if (ctrl.signal.aborted) return;
-      publish();
       running = false;
+      if (
+        source === "hotel" &&
+        pages.length < pageCount[source] &&
+        !pages.some((p) => p.items.length) &&
+        navigator.onLine
+      ) {
+        more();
+        return;
+      }
+      publish();
       void run();
     }
     function more() {
@@ -94,15 +97,19 @@ function useSource(source: Source, key: string, enabled: boolean) {
         void run();
       },
     };
+    const reconnect = () => {
+      for (const p of pages) if (p.status === "error") p.due = 0;
+      void run();
+    };
     more();
     document.addEventListener("visibilitychange", run);
-    window.addEventListener("online", run);
+    window.addEventListener("online", reconnect);
     return () => {
       controls.current = null;
       ctrl.abort();
       clearTimeout(timer);
       document.removeEventListener("visibilitychange", run);
-      window.removeEventListener("online", run);
+      window.removeEventListener("online", reconnect);
     };
   }, [enabled, key, source]);
 

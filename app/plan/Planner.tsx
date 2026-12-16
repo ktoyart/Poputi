@@ -28,6 +28,9 @@ import {
   Check,
 } from "lucide-react";
 import { TravelLoader } from "../../components/TravelLoader";
+import { demoCount, lastCity } from "./cities";
+import { Choice } from "../../components/Choice";
+import { CityChoice } from "./CityChoice";
 import { useOffers } from "./useOffers";
 import { OfferInfo } from "./OfferInfo";
 import { names } from "./offer";
@@ -149,12 +152,14 @@ function Listing({
   );
 }
 export default function Planner({
+  storageEnabled,
   en,
   restored,
   live,
   userId,
 }: {
   en: boolean;
+  storageEnabled: boolean;
   restored?: Trip;
   live: boolean;
   userId?: string;
@@ -262,10 +267,10 @@ export default function Planner({
             : localStorage.getItem(storageKey)) || "null",
         ),
       );
-      if (r.success) saved = r.data;
+      if (r.success && (live || r.data.city < demoCount)) saved = r.data;
       else if (!userId && !live) {
         const old = JSON.parse(localStorage.getItem("poputi1") || "null");
-        if (old && cities[old.city]) {
+        if (old && old.city < demoCount && cities[old.city]) {
           const next = old.ids.reduce(
             (a: Trip, id: number) => insert(a, items(old.city, en)[id]),
             {
@@ -288,7 +293,8 @@ export default function Planner({
       live &&
       !restored &&
       cityParam &&
-      /^[012]$/.test(cityParam) &&
+      /^\d+$/.test(cityParam) &&
+      Number(cityParam) <= lastCity &&
       Number(cityParam) !== saved.city
     ) {
       back([saved]);
@@ -532,7 +538,9 @@ export default function Planner({
     book: () => {
       if (start < day()) {
         say(t("Обновите даты поездки", "Update travel dates"));
-        document.querySelector<HTMLInputElement>(".filters input")?.focus();
+        document
+          .querySelector<HTMLInputElement>('.filters input[type="date"]')
+          ?.focus();
         return;
       }
       const unavailable = route.find((p) => p.capacity < guests);
@@ -569,33 +577,29 @@ export default function Planner({
           {live && (
             <label>
               {t("Откуда", "From")}
-              <select
+              <CityChoice
+                label={t("Откуда", "From")}
+                en={en}
                 value={origin}
-                onChange={(e) =>
-                  commit({ ...trip, origin: Number(e.target.value) })
-                }
-              >
-                {cities.map(
-                  (c, i) =>
-                    i !== city && (
-                      <option key={i} value={i}>
-                        {c[+en]}
-                      </option>
-                    ),
-                )}
-              </select>
+                exclude={city}
+                onChange={(origin) => commit({ ...trip, origin })}
+              />
             </label>
           )}
           <label>
             {live ? t("Куда", "To") : t("Город", "City")}
-            <select
+            <CityChoice
+              label={live ? t("Куда", "To") : t("Город", "City")}
+              en={en}
               value={city}
-              onChange={(e) => {
+              demo={!live}
+              onChange={(destination) => {
+                if (destination === city) return;
                 commit({
                   ...trip,
-                  city: +e.target.value,
+                  city: destination,
                   origin: live
-                    ? +e.target.value === origin
+                    ? destination === origin
                       ? city
                       : origin
                     : undefined,
@@ -613,13 +617,7 @@ export default function Planner({
                 reset();
                 view(null);
               }}
-            >
-              {cities.map((c, i) => (
-                <option key={i} value={i}>
-                  {c[+en]}
-                </option>
-              ))}
-            </select>
+            />
           </label>
           <label>
             {t("Заезд", "Check-in")}
@@ -643,14 +641,16 @@ export default function Planner({
           </label>
           <label>
             {t("Гости", "Guests")}
-            <select
-              value={guests}
-              onChange={(e) => commit({ ...trip, guests: +e.target.value })}
-            >
-              {[1, 2, 3, 4].map((g) => (
-                <option key={g}>{g}</option>
-              ))}
-            </select>
+            <Choice
+              label={t("Гости", "Guests")}
+              en={en}
+              value={String(guests)}
+              options={[1, 2, 3, 4].map((g) => ({
+                value: String(g),
+                label: String(g),
+              }))}
+              onChange={(n) => commit({ ...trip, guests: Number(n) })}
+            />
           </label>
           <button
             className="btn"
@@ -738,21 +738,22 @@ export default function Planner({
               </button>
               <div className="searchBox">
                 <Search size={18} />
-                <input
-                  aria-label={t("Поиск", "Search")}
-                  list="places"
-                  type="search"
+                <Choice
+                  label={t("Поиск", "Search")}
+                  mode="search"
+                  en={en}
                   value={query}
-                  onChange={(e) => search(e.target.value)}
+                  onChange={search}
                   placeholder={t("Место или адрес", "Place or address")}
+                  options={Array.from(
+                    new Map(
+                      all.map((p) => [
+                        p.title,
+                        { value: p.title, label: p.title, hint: p.area },
+                      ]),
+                    ).values(),
+                  )}
                 />
-                <datalist id="places">
-                  {all.map((p) => (
-                    <option key={p.id} value={p.area}>
-                      {p.title}
-                    </option>
-                  ))}
-                </datalist>
                 <button
                   aria-label={t("Фильтры", "Filters")}
                   aria-expanded={extra}
@@ -771,49 +772,53 @@ export default function Planner({
                     onChange={(e) => cap(e.target.value)}
                     placeholder={t("Цена до ₽", "Max ₽")}
                   />
-                  <select
-                    aria-label="Рейтинг"
+                  <Choice
+                    label={t("Рейтинг", "Rating")}
+                    en={en}
                     value={stars}
-                    onChange={(e) => rate(e.target.value)}
-                  >
-                    <option value="">{t("Рейтинг", "Rating")}</option>
-                    {[4.6, 4.8, 4.9, 5].map((n) => (
-                      <option value={n} key={n}>
-                        ★ {n}+
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Сортировка"
+                    onChange={rate}
+                    options={[
+                      { value: "", label: t("Рейтинг", "Rating") },
+                      ...[4.6, 4.8, 4.9, 5].map((n) => ({
+                        value: String(n),
+                        label: "★ " + n + "+",
+                      })),
+                    ]}
+                  />
+                  <Choice
+                    label={t("Сортировка", "Sort")}
+                    en={en}
                     value={sort}
-                    onChange={(e) => order(e.target.value)}
-                  >
-                    <option value="">{t("Сортировка", "Sort")}</option>
-                    <option value="price">{t("Дешевле", "Price")}</option>
-                    <option value="near">{t("Ближе", "Nearest")}</option>
-                    <option value="rating">{t("Рейтинг", "Rating")}</option>
-                  </select>
-                  <select
-                    aria-label="Категория"
+                    onChange={order}
+                    options={[
+                      { value: "", label: t("Сортировка", "Sort") },
+                      { value: "price", label: t("Дешевле", "Price") },
+                      { value: "near", label: t("Ближе", "Nearest") },
+                      { value: "rating", label: t("Рейтинг", "Rating") },
+                    ]}
+                  />
+                  <Choice
+                    label={t("Категория", "Category")}
+                    en={en}
                     value={kind}
-                    onChange={(e) => category(e.target.value)}
-                  >
-                    <option value="">{t("Все", "All")}</option>
-                    {tab === 1 && (
-                      <>
-                        <option value="air">{t("Самолёт", "Flight")}</option>
-                        <option value="train">{t("Поезд", "Train")}</option>
-                      </>
-                    )}
-                    {tab === 2 &&
-                      all
-                        .filter((p) => p.type === 2)
-                        .map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.title}
-                          </option>
-                        ))}
-                  </select>
+                    onChange={category}
+                    options={[
+                      { value: "", label: t("Все", "All") },
+                      ...(tab === 1
+                        ? [
+                            { value: "air", label: t("Самолёт", "Flight") },
+                            { value: "train", label: t("Поезд", "Train") },
+                          ]
+                        : tab === 2
+                          ? all
+                              .filter((p) => p.type === 2)
+                              .map((p) => ({
+                                value: String(p.id),
+                                label: p.title,
+                              }))
+                          : []),
+                    ]}
+                  />
                   <button className="underline" onClick={reset}>
                     {t("Сбросить", "Reset")}
                   </button>
@@ -842,11 +847,17 @@ export default function Planner({
                         "Choose dates within the next two years",
                       )
                     : relevant.map(
-                        ({ source, items, loading, failed, retry }) => (
+                        ({
+                          source,
+                          items,
+                          loading: fetching,
+                          failed,
+                          retry,
+                        }) => (
                           <span key={source}>
                             {names[items[0]?.data.provider ?? source]} ·{" "}
                             {items.length > 0 && items.length}
-                            {loading ? (
+                            {fetching ? (
                               items.length > 0 ? (
                                 t(" · обновляем…", " · updating…")
                               ) : (
@@ -934,7 +945,7 @@ export default function Planner({
                 {repeat && filtered.length > 1 && (
                   <>
                     <div className="loopMark">
-                      {t("Смотрим по кругу", "Back to the first offers")}
+                      {t("Начало подборки", "Back to the first offers")}
                       <button
                         className="underline"
                         onClick={() => sheetRef.current?.scrollTo(0, 0)}
@@ -978,8 +989,8 @@ export default function Planner({
               key={searchKey}
               loading={live && validDates && groups.some((g) => g.loading)}
               more={(type) => {
-                if (!selection)
-                  groups[type === 0 ? 0 : type === 2 ? 3 : 1].more();
+                if (!selection && (type === 0 || type === 2))
+                  groups[type === 0 ? 0 : 3].more();
               }}
               backToMap={() => pick(false)}
               places={results
@@ -997,7 +1008,11 @@ export default function Planner({
               undo={undo}
             />
           )}
-          <Timeline {...planProps} live={live} />
+          <Timeline
+            {...planProps}
+            storageEnabled={storageEnabled}
+            live={live}
+          />
           <DragOverlay>
             {target && (
               <div className={`rounded-card p-5 tone${target.type}`}>

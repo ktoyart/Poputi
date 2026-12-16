@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { displayPrice, type Place, types } from "./catalog";
+import { centers } from "./cities";
 import type { MapProvider } from "./MapProvider";
 const xy = (p: Place): [number, number] => [p.lng, p.lat];
 type Mark = {
@@ -45,11 +46,7 @@ export default function PriceMap({
     [marks, draw] = useState<Mark[]>([]),
     [hidden, hide] = useState<number[]>([]),
     [open, toggle] = useState(false);
-  const center: [number, number] = [
-    [30.33, 59.937],
-    [37.618, 55.754],
-    [49.113, 55.79],
-  ][city] as [number, number];
+  const center = centers[city];
   useEffect(() => {
     let m: Map;
     try {

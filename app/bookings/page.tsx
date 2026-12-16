@@ -1,4 +1,4 @@
-import { currentUser } from "../../lib/auth";
+import { currentUser, storageEnabled } from "../../lib/auth";
 import { Header, Button, Card } from "../../components/UI";
 import { Receipt } from "../../components/Receipt";
 import { identity, list } from "../storage";
@@ -11,7 +11,7 @@ export default async function Bookings({
   const en = (await searchParams).lang === "en",
     user = await currentUser(),
     owner = await identity(),
-    records = owner ? await list(owner) : [],
+    records = storageEnabled && owner ? await list(owner) : [],
     rows = records.filter((r) => r.kind === "booking"),
     copies = records.filter((r) => r.kind !== "booking");
   return (
@@ -20,20 +20,26 @@ export default async function Bookings({
       <main className="mx-auto max-w-3xl p-5">
         <h2 className="my-6 text-4xl">{en ? "Bookings" : "Мои брони"}</h2>
         <p className="mb-6">
-          {user
+          {!storageEnabled
             ? en
-              ? "Trips saved to your account."
-              : "Поездки из вашего аккаунта."
-            : en
-              ? "Sign in to access these trips on other devices."
-              : "Войдите, чтобы открыть эти поездки на других устройствах."}{" "}
+              ? "Trips are kept in this browser. Sign-in and cloud saves are unavailable."
+              : "Маршрут хранится в этом браузере. Вход и сохранение на сервере недоступны."
+            : user
+              ? en
+                ? "Trips saved to your account."
+                : "Поездки из вашего аккаунта."
+              : en
+                ? "Sign in to access these trips on other devices."
+                : "Войдите, чтобы открыть эти поездки на других устройствах."}{" "}
           {en
             ? "Bookings made with sellers are managed on their websites."
             : "Управлять бронями, оформленными у продавцов, можно на их сайтах."}
         </p>
         {!records.length && (
           <div className="grid justify-items-start gap-6">
-            <p>{en ? "No bookings yet." : "Здесь пока нет поездок."}</p>
+            {storageEnabled && (
+              <p>{en ? "No bookings yet." : "Здесь пока нет поездок."}</p>
+            )}
             <Button href={en ? "/plan?lang=en" : "/plan"}>
               {en ? "Plan a trip" : "Собрать поездку"}
             </Button>

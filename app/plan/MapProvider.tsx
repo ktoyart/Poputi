@@ -1,4 +1,5 @@
 "use client";
+import { centers } from "./cities";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { ArrowUpRight, MapPin, Tags } from "lucide-react";
@@ -18,11 +19,6 @@ export interface MapProvider {
   pending: boolean;
 }
 
-const centers = [
-  [30.33, 59.937],
-  [37.618, 55.754],
-  [49.113, 55.79],
-];
 function mapLinks({ city, route, places, en }: MapProvider) {
   const stops = route.length ? route : places;
   const points = Array.from(new Set(stops.map((p) => p.lng + "," + p.lat)));

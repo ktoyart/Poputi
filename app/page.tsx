@@ -139,7 +139,7 @@ export default async function Home({
             title={en ? "Explore the catalogue" : "Что есть в каталоге"}
           >
             <div className="steps">
-              {["3", "5", "3"].map((v, i) => (
+              {[String(cities.length), "5", "3"].map((v, i) => (
                 <Stat
                   key={i}
                   value={v}
@@ -147,7 +147,7 @@ export default async function Home({
                     (en
                       ? ["cities", "sources", "travel modes"]
                       : [
-                          "города",
+                          "город в поиске",
                           "источников данных",
                           "способа передвижения",
                         ])[i]

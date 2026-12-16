@@ -1,10 +1,6 @@
 import { names, unit, type Offer } from "./offer";
 import { photos } from "./photos";
-export const cities = [
-  ["Санкт-Петербург", "Saint Petersburg"],
-  ["Москва", "Moscow"],
-  ["Казань", "Kazan"],
-];
+export { cities } from "./cities";
 export const types = (en: boolean) =>
   en ? ["Hotels", "Tickets", "Activities"] : ["Отели", "Билеты", "Развлечения"];
 export function items(city: number, en: boolean) {

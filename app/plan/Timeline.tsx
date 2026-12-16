@@ -1,3 +1,4 @@
+import { Choice } from "../../components/Choice";
 import { Seller } from "./OfferInfo";
 import { timestamp, unit } from "./offer";
 import { useDroppable } from "@dnd-kit/core";
@@ -42,6 +43,7 @@ function Row({ id, children }: { id: number; children: React.ReactNode }) {
   );
 }
 export function Timeline({
+  storageEnabled,
   trip,
   live,
   bill,
@@ -54,6 +56,7 @@ export function Timeline({
   state,
 }: {
   trip: Trip;
+  storageEnabled: boolean;
   live: boolean;
   bill: Summary;
   en: boolean;
@@ -110,17 +113,17 @@ export function Timeline({
         >
           <Redo2 size={19} />
         </button>
-        <select
-          aria-label={t("Транспорт", "Transport")}
+        <Choice
+          label={t("Транспорт", "Transport")}
+          en={en}
           value={trip.mode}
-          onChange={(e) =>
-            commit({ ...trip, mode: e.target.value as Trip["mode"] })
-          }
-        >
-          <option value="driving">{t("На авто", "Driving")}</option>
-          <option value="walking">{t("Пешком", "Walking")}</option>
-          <option value="cycling">{t("На велосипеде", "Cycling")}</option>
-        </select>
+          onChange={(mode) => commit({ ...trip, mode: mode as Trip["mode"] })}
+          options={[
+            { value: "driving", label: t("На авто", "Driving") },
+            { value: "walking", label: t("Пешком", "Walking") },
+            { value: "cycling", label: t("На велосипеде", "Cycling") },
+          ]}
+        />
       </div>
       {!stops.length && (
         <p className="my-5">
@@ -284,52 +287,64 @@ export function Timeline({
               )}
             </p>
           )}
+          {!storageEnabled && (
+            <p className="mb-3 text-sm">
+              {t(
+                "Маршрут хранится в этом браузере. Сохранение на сервере недоступно.",
+                "Your trip is stored in this browser. Cloud saves are unavailable.",
+              )}
+            </p>
+          )}
           <div className="tools">
-            <button
-              disabled={busy || !!saved}
-              onClick={async () => {
-                setBusy(true);
-                warn(false);
-                try {
-                  const r = await post({ action: "draft", trip });
-                  save(r.id);
-                } catch {
-                  warn(true);
-                } finally {
-                  setBusy(false);
-                }
-              }}
-            >
-              {busy
-                ? t("Сохраняем…", "Saving…")
-                : saved
-                  ? t("Сохранено", "Saved")
-                  : t("Сохранить маршрут", "Save trip")}
-            </button>
-            {saved && (
-              <a
-                className="underline"
-                href={"/bookings" + (en ? "?lang=en" : "") + "#" + saved}
-              >
-                {t("Мои брони", "Bookings")}
-              </a>
+            {storageEnabled && (
+              <>
+                <button
+                  disabled={busy || !!saved}
+                  onClick={async () => {
+                    setBusy(true);
+                    warn(false);
+                    try {
+                      const r = await post({ action: "draft", trip });
+                      save(r.id);
+                    } catch {
+                      warn(true);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  {busy
+                    ? t("Сохраняем…", "Saving…")
+                    : saved
+                      ? t("Сохранено", "Saved")
+                      : t("Сохранить маршрут", "Save trip")}
+                </button>
+                {saved && (
+                  <a
+                    className="underline"
+                    href={"/bookings" + (en ? "?lang=en" : "") + "#" + saved}
+                  >
+                    {t("Мои брони", "Bookings")}
+                  </a>
+                )}
+                <button
+                  onClick={async () => {
+                    warn(false);
+                    try {
+                      const r = await post({ action: "share", trip });
+                      const url = location.origin + "/trip/" + r.id;
+                      set(url);
+                      navigator.clipboard?.writeText(url).catch(() => {});
+                    } catch {
+                      warn(true);
+                    }
+                  }}
+                >
+                  <Share2 size={17} />
+                  {t("Поделиться", "Share")}
+                </button>
+              </>
             )}
-            <button
-              onClick={async () => {
-                warn(false);
-                try {
-                  const r = await post({ action: "share", trip });
-                  const url = location.origin + "/trip/" + r.id;
-                  set(url);
-                  navigator.clipboard?.writeText(url).catch(() => {});
-                } catch {
-                  warn(true);
-                }
-              }}
-            >
-              <Share2 size={17} />
-              {t("Поделиться", "Share")}
-            </button>
             <a
               download="trip.json"
               href={
@@ -376,7 +391,11 @@ export function Timeline({
             </button>
           )
         ) : (
-          <button disabled={!stops.length} className="btn" onClick={book}>
+          <button
+            disabled={!stops.length || !storageEnabled}
+            className="btn"
+            onClick={book}
+          >
             {t("Оформить бронь", "Book")}
           </button>
         )}

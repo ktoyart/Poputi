@@ -1,3 +1,4 @@
+import { lastCity } from "./cities";
 import { z } from "zod";
 
 export const sources = ["hotel", "rail", "air", "place"] as const;
@@ -21,16 +22,16 @@ export const quote = z
   .object({
     id: z.int().min(10).max(2147483647),
     provider: z.enum(["hotel", "rail", "train", "air", "place"]),
-    city: z.int().min(0).max(2),
-    origin: z.int().min(0).max(2).optional(),
+    city: z.int().min(0).max(lastCity),
+    origin: z.int().min(0).max(lastCity).optional(),
     start: z.iso.date().optional(),
     end: z.iso.date().optional(),
     guests: z.int().min(1).max(4).optional(),
     title: z.string().trim().min(1).max(190),
     address: z.string().trim().min(1).max(240),
     detail: z.string().max(250),
-    lat: z.number().min(54).max(61),
-    lng: z.number().min(28).max(51),
+    lat: z.number().min(40).max(83),
+    lng: z.number().min(-180).max(180),
     price: z.number().positive().max(10000000).nullable(),
     rating: z.number().min(0).max(5).optional(),
     seats: z.int().positive().optional(),

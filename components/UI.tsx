@@ -1,5 +1,5 @@
 import { Account } from "./Account";
-import { currentUser } from "../lib/auth";
+import { currentUser, storageEnabled } from "../lib/auth";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Art } from "./Art";
 import { Dropdown, Language } from "./Controls";
@@ -65,10 +65,12 @@ export async function Header({
         </nav>
         <div className="flex items-center gap-3 lg:gap-7">
           <Language en={en} />
-          <Account
-            en={en}
-            user={user ? { id: user.id, email: user.email } : null}
-          />
+          {storageEnabled && (
+            <Account
+              en={en}
+              user={user ? { id: user.id, email: user.email } : null}
+            />
+          )}
           <Button
             external
             href={plan ? "#route" : "/plan" + (en ? "?lang=en" : "")}

@@ -1,3 +1,4 @@
+import { lastCity } from "../../plan/cities";
 import { z } from "zod";
 import { sources, pageCount } from "../../plan/offer";
 import { day } from "../../plan/model";
@@ -6,8 +7,8 @@ import { signOffer } from "../../../lib/sign-offer";
 
 const params = z
   .object({
-    city: z.coerce.number().int().min(0).max(2),
-    origin: z.coerce.number().int().min(0).max(2),
+    city: z.coerce.number().int().min(0).max(lastCity),
+    origin: z.coerce.number().int().min(0).max(lastCity),
     guests: z.coerce.number().int().min(1).max(4),
     start: z.iso.date(),
     end: z.iso.date(),

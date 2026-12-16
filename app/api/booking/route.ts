@@ -1,3 +1,4 @@
+import { storageEnabled } from "../../../lib/auth";
 import { signOffer } from "../../../lib/sign-offer";
 import { items } from "../../plan/catalog";
 import { z } from "zod";
@@ -26,6 +27,7 @@ export async function POST(req: Request) {
     req.headers.get("sec-fetch-site") === "cross-site"
   )
     return fail("Invalid origin", 403);
+  if (!storageEnabled) return fail("Сохранение на сервере недоступно", 503);
   const data = input.safeParse(await req.json().catch(() => null));
   if (!data.success) return fail("Проверьте данные");
   const d = data.data,

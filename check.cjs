@@ -32,8 +32,8 @@ const assert = require("node:assert/strict");
       await shot("v" + width);
       assert.equal(await page.evaluate(() => document.body.scrollWidth), width);
     }
-    await l(".filters input").nth(0).fill("2031-07-14");
-    await l(".filters input").nth(1).fill("2031-07-16");
+    await l('.filters input[type=date]').nth(0).fill("2031-07-14");
+    await l('.filters input[type=date]').nth(1).fill("2031-07-16");
     let h = await l(".handle").first().boundingBox(),
       m = await l(".city").boundingBox();
     await page.mouse.move(h.x + 40, h.y + 35);

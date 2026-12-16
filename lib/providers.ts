@@ -1,3 +1,5 @@
+import codes from "./city-codes.json";
+import { centers as mapCenters, latin } from "../app/plan/cities";
 import { createHash } from "node:crypto";
 import { parse } from "node-html-parser";
 import { quote, type Quote, type Source } from "../app/plan/offer";
@@ -11,11 +13,53 @@ export type Search = {
   end: string;
   guests: number;
 };
-const hotelCity = ["sankt-peterburg", "moskva", "kazan"];
-const afishaCity = ["spb", "msk", "kazan"];
-const railway = ["Sankt-Peterburg", "Moskva", "Kazan"];
-const iata = ["LED", "MOW", "KZN"];
-const yandex = ["c2", "c213", "c43"];
+// Provider codes share the stable indexes of cities.json.
+const hotelCity = codes.map(
+  ([, , slug], i) =>
+    slug || latin(cities[i][0]).toLowerCase().replace(/ /g, "_"),
+);
+const afishaCity = codes.map(([, slug]) => slug);
+const railway = cities.map(([name]) => latin(name).replace(/ /g, "_"));
+const iata = codes.map(([code]) => code);
+const settlements: Record<string, number> = {
+  "Санкт-Петербург": 2,
+  Москва: 213,
+  Казань: 43,
+  Сочи: 239,
+  Екатеринбург: 54,
+  "Нижний Новгород": 47,
+  Калининград: 22,
+  Краснодар: 35,
+  Новосибирск: 65,
+  Владивосток: 75,
+  Самара: 51,
+  Омск: 66,
+  Уфа: 172,
+  Красноярск: 62,
+  Воронеж: 193,
+  Пермь: 50,
+  Волгоград: 38,
+  Саратов: 194,
+  "Ростов-на-Дону": 39,
+  Челябинск: 56,
+  Иркутск: 63,
+  Тюмень: 55,
+  Ярославль: 16,
+  Владимир: 192,
+  Тула: 15,
+  Рязань: 11,
+  Мурманск: 23,
+  Архангельск: 20,
+  Тверь: 14,
+  Псков: 25,
+  Анапа: 1107,
+  Адлер: 11059,
+  Хабаровск: 76,
+  Оренбург: 48,
+};
+const yandex = cities.map(([name]) =>
+  settlements[name] ? "c" + settlements[name] : "",
+);
 const ruDate = (d: string) => d.split("-").reverse().join(".");
 const id = (key: string) =>
   10 + (createHash("sha256").update(key).digest().readUInt32BE() % 2000000000);
@@ -31,11 +75,7 @@ const stations: Record<string, [number, number]> = {
   "9623141": [55.788, 49.1002],
   "9612620": [55.8408, 49.0818],
 };
-const centers = [
-  [59.936, 30.325],
-  [55.755, 37.618],
-  [55.791, 49.112],
-];
+const centers = mapCenters.map(([lng, lat]) => [lat, lng]);
 const airports = [[59.8, 30.263], centers[1], [55.606, 49.278]];
 function hotelParams(s: Search) {
   return new URLSearchParams({
@@ -226,6 +266,10 @@ export function parsePage(
         .replace(/[\[\]]/g, "")
         .split(",")
         .map(Number);
+      // Two cities can have the same name and hotel URL slug.
+      const [y, x] = centers[city];
+      if (Math.hypot(lat - y, (lng - x) * Math.cos((y * Math.PI) / 180)) > 0.9)
+        continue;
       const params = hotelParams(s);
       const room = new URLSearchParams(
         anchor?.getAttribute("data-query_params") ||
@@ -235,7 +279,9 @@ export function parsePage(
         const value = room.get(key) ?? hotel.searchParams.get(key);
         if (value && /^\d+$/.test(value)) params.set(key, value);
       }
-      const rating = numberValue(el.querySelector(".rating-value")?.text);
+      const rating = numberValue(
+        el.querySelector(".rating-value")?.text.split("/")[0],
+      );
       add({
         ...base,
         start,
@@ -298,7 +344,7 @@ export function parsePage(
         cost = el.querySelector(".price")?.text;
       const amount = cost?.match(/([\d\s]+(?:[.,]\d{1,2})?)\s*₽/);
       if (!name || !amount) continue;
-      const [lat, lng] = airports[city];
+      const [lat, lng] = airports[city] ?? centers[city];
       add({
         ...base,
         origin,
@@ -341,11 +387,12 @@ export function parsePage(
 const cache = new Map<string, { until: number; result: Promise<Quote[]> }>();
 async function load(provider: Source | "train", s: Search) {
   const response = await fetch(sourceURL(provider, s), {
-    signal: AbortSignal.timeout(10500),
+    signal: AbortSignal.timeout(provider === "hotel" ? 18_000 : 10_500),
     cache: "no-store",
     redirect: "error",
     headers: { "User-Agent": "Poputi/1.0 (educational travel planner)" },
   });
+  if (response.status === 404) return [];
   if (!response.ok) throw Error("Unavailable");
   const html = await response.text();
   if (html.length > 4_000_000) throw Error("Oversized document");
@@ -371,7 +418,10 @@ function search(provider: Source | "train", s: Search) {
   return result;
 }
 export async function offers(provider: Source, s: Search) {
+  if (provider === "air" && (!iata[s.origin] || !iata[s.city])) return [];
+  if (provider === "place" && !afishaCity[s.city]) return [];
   if (provider !== "rail") return search(provider, s);
+  if (!yandex[s.origin] || !yandex[s.city]) return search("train", s);
   const dated = await search("rail", s).catch(() => []);
   return dated.length ? dated : search("train", s);
 }

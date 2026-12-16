@@ -1,4 +1,4 @@
-import { currentUser } from "../../lib/auth";
+import { currentUser, storageEnabled } from "../../lib/auth";
 import { get, identity } from "../storage";
 import { notFound } from "next/navigation";
 import { Header, Footer } from "../../components/UI";
@@ -25,6 +25,7 @@ export default async function Plan({
     <>
       <Header en={en} plan />
       <Planner
+        storageEnabled={storageEnabled}
         userId={(await currentUser())?.id}
         en={en}
         restored={restored}

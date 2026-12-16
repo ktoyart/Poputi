@@ -81,23 +81,33 @@ export function Deck({
   undo: () => void;
 }) {
   const [passed, pass] = useState<number[]>([]),
-    [last, remember] = useState<{ added: boolean; previous: number[] } | null>(
-      null,
-    ),
-    [dir, set] = useState(1);
+    [last, remember] = useState<{
+      added: boolean;
+      previous: number[];
+      id: number;
+    } | null>(null),
+    [dir, set] = useState(1),
+    [current, pin] = useState<number>();
   // New results come before the previous round, in their original order.
   const available = new Map(places.map((p) => [p.id, p]));
   const seen = new Set(passed);
   const fresh = places.filter((p) => !seen.has(p.id));
   const stack = fresh.concat(passed.flatMap((id) => available.get(id) ?? []));
+  // Keep the card under the user's finger when another provider responds.
+  const currentIndex = stack.findIndex((q) => q.id === current);
+  if (currentIndex > 0) stack.unshift(...stack.splice(currentIndex, 1));
   const p = stack[0];
+  useEffect(() => {
+    pin(p?.id);
+  }, [p?.id]);
   function run(n: number) {
     if (!p) return;
     if (!n) return details(p);
     if (n > 0 && !add(p)) return;
     if (fresh.filter((q) => q.type === p.type).length <= 6) more(p.type);
+    pin(stack[1]?.id);
     set(n);
-    remember({ added: n > 0, previous: passed });
+    remember({ added: n > 0, previous: passed, id: p.id });
     pass([...passed.filter((id) => id !== p.id && available.has(id)), p.id]);
     navigator.vibrate?.(12);
   }
@@ -205,6 +215,7 @@ export function Deck({
             className="secondary"
             onClick={() => {
               if (last.added) undo();
+              pin(last.id);
               pass(last.previous);
               remember(null);
             }}

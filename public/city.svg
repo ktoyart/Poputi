@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="360" viewBox="0 0 660 360">
+<defs>
+<pattern id="grid" width="132" height="115" patternUnits="userSpaceOnUse" patternTransform="rotate(-23)">
+<rect width="132" height="115" fill="#fffdf6"/>
+<path fill="#f3e5cf" d="M3 3h57v44H3zM66 3h63v44H66zM3 53h29v59H3zM38 53h49v59H38zM93 53h36v59H93z"/>
+<path fill="#eadac2" d="M8 9h42v6H8zM73 12h16v30H73zM44 60h34v15H44zM99 60h21v46H99z"/>
+</pattern></defs>
+<rect width="660" height="360" fill="url(#grid)"/>
+<path fill="#abd986" d="M0 0H147L69 73H0ZM125 242l82-37 34 85-80 32zM286 0l82 91 73-36L412 0ZM498 132l56-25 43 78-64 29zM411 257l76-39 62 142H431ZM610 0h50v70l-50 26z"/>
+<g fill="none" stroke="#fffef9">
+<path stroke-width="14" d="M-5 319L256 184 474 69 669 39M30 0l150 138 142 227M166 -5L98 113l-61 258M466 -5l-41 235-37 145M0 158l197-24L398 83 660 312M289 0l149 179 226 39"/>
+<path stroke-width="8" d="M322 0L216 370M-5 70l223 124 442 101M0 208l221-5 437-110M550 0l-30 123 119 232"/>
+<path stroke-width="55" d="M-25 90Q70 92 90 156T229 233Q333 226 360 170T501 163Q608 209 687 92"/>
+<path stroke="#87cafa" stroke-width="42" d="M-25 90Q70 92 90 156T229 233Q333 226 360 170T501 163Q608 209 687 92"/>
+<path stroke-width="12" d="M30 0l150 138 142 227M425 230L474 0M558 75l64 157M98 113l-29 123"/>
+</g></svg>

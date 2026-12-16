@@ -1,0 +1,1009 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  MouseSensor,
+  TouchSensor,
+  KeyboardSensor,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors,
+  pointerWithin,
+  closestCenter,
+} from "@dnd-kit/core";
+import { arrayMove } from "@dnd-kit/sortable";
+import { motion, MotionConfig } from "framer-motion";
+import Image from "next/image";
+import dynamic from "next/dynamic";
+import {
+  Search,
+  SlidersHorizontal,
+  GripVertical,
+  TriangleAlert,
+  Map as MapIcon,
+  Layers,
+  Route,
+  Check,
+} from "lucide-react";
+import { useOffers } from "./useOffers";
+import { OfferInfo } from "./OfferInfo";
+import { names } from "./offer";
+import {
+  selected,
+  Trip,
+  calculate,
+  day,
+  schema,
+  fresh,
+  sample,
+  insert,
+} from "./model";
+import {
+  displayPrice,
+  cities,
+  Place,
+  km,
+  money,
+  types,
+  items,
+} from "./catalog";
+import { Modal } from "../../components/Modal";
+import { Checkout } from "./Checkout";
+import { Deck } from "./Deck";
+import { Timeline } from "./Timeline";
+import type { MapProvider } from "./MapProvider";
+const CityMap = dynamic(() => import("./MapProvider"), {
+  ssr: false,
+  loading: () => <div className="bg-surface size-full animate-pulse" />,
+});
+function MapDrop(props: MapProvider & { state: string }) {
+  const { setNodeRef } = useDroppable({ id: "map" });
+  return (
+    <div ref={setNodeRef} className={"city " + props.state}>
+      <CityMap {...props} key={props.city} />
+    </div>
+  );
+}
+function Listing({
+  p,
+  en,
+  chosen,
+  more,
+  add,
+  active,
+  hover,
+  distance,
+}: {
+  p: Place;
+  en: boolean;
+  chosen: boolean;
+  more: () => void;
+  add: () => void;
+  active: boolean;
+  hover: (i: number | null) => void;
+  distance: number;
+}) {
+  const { setNodeRef, attributes, listeners, isDragging } = useDraggable({
+    id: "p" + p.id,
+    disabled: chosen,
+  });
+  return (
+    <article
+      ref={setNodeRef}
+      className={"result " + (active ? "hot" : "")}
+      onMouseEnter={() => hover(p.id)}
+      onMouseLeave={() => hover(null)}
+      style={{ opacity: isDragging ? 0.35 : 1 }}
+    >
+      <div className="handle" {...attributes} {...listeners}>
+        <Image
+          draggable={false}
+          unoptimized={!!p.offer}
+          src={p.photo}
+          alt={p.title}
+          width={110}
+          height={100}
+        />
+        <div>
+          <span className={"tag tone" + p.type}>{p.category}</span>
+          <h3>{p.title}</h3>
+          <small>
+            {p.rating > 0 && (
+              <>★ {p.offer ? (p.rating * 2).toFixed(1) + "/10" : p.rating} · </>
+            )}
+            {p.offer ? (
+              p.area
+            ) : (
+              <>
+                {distance.toFixed(1)} {en ? "km" : "км"}
+              </>
+            )}
+          </small>
+        </div>
+        <GripVertical size={17} />
+      </div>
+      {p.offer ? (
+        <OfferInfo q={p.offer.data} en={en} compact />
+      ) : (
+        <p>
+          {p.detail} · {p.time}
+        </p>
+      )}
+      <div className="resultBar">
+        <button onClick={more} className="text-left">
+          <b className="font-mono">{displayPrice(p, en)}</b>
+          <small className="block underline">
+            {en ? "Details" : "Подробнее"}
+          </small>
+        </button>
+        <button className="btn" onClick={add} disabled={chosen}>
+          {chosen ? (en ? "Added" : "Добавлено") : en ? "Add" : "В маршрут"}
+        </button>
+      </div>
+    </article>
+  );
+}
+export default function Planner({
+  en,
+  restored,
+  live,
+  userId,
+}: {
+  en: boolean;
+  restored?: Trip;
+  live: boolean;
+  userId?: string;
+}) {
+  const t = (r: string, e: string) => (en ? e : r);
+  const [trip, set] = useState<Trip>(fresh),
+    [ready, init] = useState(false),
+    [past, back] = useState<Trip[]>([]),
+    [future, forward] = useState<Trip[]>([]),
+    [tab, show] = useState(0),
+    [drag, startDrag] = useState<string | null>(null),
+    [focus, hover] = useState<number | null>(null),
+    [detail, view] = useState<Place | null>(null),
+    [mode, pick] = useState(false),
+    [booking, book] = useState(false),
+    [bounds, area] = useState<number[] | null>(null),
+    [selection, freeze] = useState<number[] | null>(null),
+    [pending, wait] = useState(false),
+    [message, say] = useState(""),
+    [query, search] = useState(""),
+    [max, cap] = useState(""),
+    [stars, rate] = useState(""),
+    [sort, order] = useState(""),
+    [extra, toggle] = useState(false),
+    [sheet, expand] = useState(1),
+    [kind, category] = useState(""),
+    [line, draw] = useState<number[]>([]);
+  const { city, start, end, guests, stops } = trip;
+  const storageKey =
+    (userId ? "poputi:" + userId : "poputi2") + (live ? ":live" : "");
+  const validDates = start >= day() && end <= day(730);
+  const { places, groups, origin } = useOffers(
+    trip,
+    live && ready && validDates,
+    en,
+  );
+  const all: Place[] = useMemo(
+    () => (live ? places : items(city, en)),
+    [live, city, en, places],
+  );
+  const byId = useMemo(
+    () => Object.fromEntries(all.map((p) => [p.id, p])),
+    [all],
+  );
+  const chosen = useMemo(() => selected(trip, en), [trip, en]),
+    bill = useMemo(() => calculate(trip, en), [trip, en]);
+  const ids = stops.map((s) => s.id);
+  const route = ids.map((id) => chosen[id]);
+  const relevant = groups.filter(
+    (_, i) =>
+      tab === 3 || (tab === 1 ? i === 1 || i === 2 : i === (tab === 2 ? 3 : 0)),
+  );
+  const loading = live && validDates && relevant.some((g) => !g.group);
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 230, tolerance: 7 },
+    }),
+    useSensor(KeyboardSensor),
+  );
+  useEffect(() => {
+    const q = new URLSearchParams(location.search);
+    let saved = fresh();
+    try {
+      const r = schema.safeParse(
+        JSON.parse(
+          (userId
+            ? sessionStorage.getItem(storageKey)
+            : localStorage.getItem(storageKey)) || "null",
+        ),
+      );
+      if (r.success) saved = r.data;
+      else if (!userId && !live) {
+        const old = JSON.parse(localStorage.getItem("poputi1") || "null");
+        if (old && cities[old.city]) {
+          const next = old.ids.reduce(
+            (a: Trip, id: number) => insert(a, items(old.city, en)[id]),
+            {
+              ...fresh(old.city),
+              start: old.start || day(7),
+              end: old.end || day(9),
+              guests: old.guests,
+            },
+          );
+          if (schema.safeParse(next).success) saved = next;
+        }
+      }
+    } catch {}
+    if (restored) {
+      back([saved]);
+      saved = restored;
+    }
+    const cityParam = q.get("city");
+    if (
+      live &&
+      !restored &&
+      cityParam &&
+      /^[012]$/.test(cityParam) &&
+      Number(cityParam) !== saved.city
+    ) {
+      back([saved]);
+      saved = fresh(Number(cityParam));
+    }
+    const sampleId = q.get("sample");
+    if (!live && sampleId && /^[012]$/.test(sampleId)) {
+      back([saved]);
+      saved = sample(+sampleId);
+    }
+    set(saved);
+    draw(saved.stops.map((s) => s.id));
+    show(/^[0123]$/.test(q.get("type") || "") ? Number(q.get("type")) : 0);
+    cap(q.get("max") || "");
+    rate(q.get("stars") || "");
+    order(q.get("sort") || "");
+    search(q.get("q") || "");
+    category(q.get("kind") || "");
+    toggle(!!(q.get("max") || q.get("stars") || q.get("kind")));
+    init(true);
+  }, []);
+  useEffect(() => {
+    if (!ready) return;
+    const url = new URL(location.href);
+    url.searchParams.delete("sample");
+    url.searchParams.delete("city");
+    if (!live) url.searchParams.set("demo", "1");
+    url.searchParams.delete("restore");
+    Object.entries({
+      type: String(tab),
+      max,
+      stars,
+      sort,
+      q: query,
+      kind,
+    }).forEach(([k, v]) =>
+      v ? url.searchParams.set(k, v) : url.searchParams.delete(k),
+    );
+    if (url.href !== location.href)
+      history.replaceState(history.state, "", url);
+  }, [ready, tab, max, stars, sort, query, kind]);
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      if (userId) sessionStorage.setItem(storageKey, JSON.stringify(trip));
+      else localStorage.setItem(storageKey, JSON.stringify(trip));
+    } catch {
+      say(t("Автосохранение отключено", "Local storage disabled"));
+    }
+    const c = new AbortController();
+    wait(true);
+    const timer = setTimeout(async () => {
+      try {
+        const r = await fetch("/api/route", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(trip),
+          signal: c.signal,
+        });
+        if (!r.ok) throw Error();
+        const data = await r.json();
+        if (!c.signal.aborted)
+          draw(data.items.map((p: { id: string }) => Number(p.id.slice(3))));
+      } catch {
+        if (!c.signal.aborted) {
+          draw(ids);
+          say(t("Расчёт выполнен локально", "Calculated locally"));
+        }
+      } finally {
+        if (!c.signal.aborted) wait(false);
+      }
+    }, 300);
+    return () => {
+      clearTimeout(timer);
+      c.abort();
+    };
+  }, [trip, ready]);
+  function commit(v: Trip) {
+    let removed = false;
+    if (live) {
+      const compatible = v.stops.filter((s) => {
+        const q = s.offer?.data;
+        return (
+          q &&
+          (!q.start || q.start === v.start) &&
+          (!q.end || q.end === v.end) &&
+          (!q.guests || q.guests === v.guests) &&
+          (!q.seats || q.seats >= v.guests) &&
+          (q.origin === undefined ||
+            q.origin === (v.origin ?? (v.city === 1 ? 0 : 1)))
+        );
+      });
+      removed = compatible.length !== v.stops.length;
+      v = { ...v, stops: compatible };
+    }
+    if (!schema.safeParse(v).success) {
+      say(
+        t(
+          "Выезд должен быть позже заезда. Максимум 365 ночей.",
+          "Choose 1–365 nights.",
+        ),
+      );
+      return;
+    }
+    back([...past.slice(-19), trip]);
+    forward([]);
+    set(v);
+    say(
+      removed
+        ? t(
+            "Условия изменились. Выберите новые тарифы или отмените изменение.",
+            "Search changed. Choose new fares or undo.",
+          )
+        : "",
+    );
+  }
+  function undo() {
+    if (!past.length) return;
+    set(past[past.length - 1]);
+    back(past.slice(0, -1));
+    forward([trip, ...future]);
+    say("");
+  }
+  function redo() {
+    if (!future.length) return;
+    set(future[0]);
+    forward(future.slice(1));
+    back([...past, trip]);
+    say("");
+  }
+  function add(p: Place, at?: number) {
+    if (ids.includes(p.id)) return;
+    if (stops.length >= 10) {
+      say(t("В маршруте уже 10 мест", "Trip limit is 10 stops"));
+      return;
+    }
+    commit(insert(trip, p, at));
+    view(null);
+    say(
+      p.type === 1 && !route.some((v) => !v.type)
+        ? t("Билет добавлен. Выберите отель.", "Ticket added. Choose a hotel.")
+        : p.title + t(" · В маршруте", " · Added"),
+    );
+  }
+  useEffect(() => {
+    if (!message) return;
+    const id = setTimeout(() => say(""), 3200);
+    return () => clearTimeout(id);
+  }, [message]);
+  const target =
+    drag && drag.startsWith("p") ? byId[Number(drag.slice(1))] : null;
+  const issue = target
+    ? calculate(insert(trip, target), en).conflicts.find(
+        (x) => !bill.conflicts.includes(x),
+      )
+    : null;
+  const warning = target?.type === 1 && !route.some((p) => !p.type);
+  const state = target ? (issue ? "bad" : warning ? "warn" : "good") : "";
+  const reference = route.find((p) => p.type === 0) || (live ? all[0] : all[5]);
+  const distanceTo = (p: Place) => (reference ? km(reference, p) : 0);
+  const results = all
+    .filter(
+      (p) =>
+        p.capacity >= guests &&
+        (!max || (p.offer?.data.price !== null && p.price <= +max)) &&
+        (!stars || p.rating >= +stars) &&
+        (!query ||
+          [p.title, p.area, p.detail]
+            .join(" ")
+            .toLowerCase()
+            .includes(query.toLowerCase())) &&
+        (!kind ||
+          (kind === "air" &&
+            (p.offer?.data.provider === "air" || [2, 7].includes(p.id))) ||
+          (kind === "train" &&
+            (p.id === 3 ||
+              ["rail", "train"].includes(p.offer?.data.provider ?? ""))) ||
+          kind === String(p.id)),
+    )
+    .sort((a, b) =>
+      sort === "price"
+        ? a.price - b.price
+        : sort === "near"
+          ? distanceTo(a) - distanceTo(b)
+          : sort === "rating"
+            ? b.rating - a.rating
+            : 0,
+    );
+  const filtered = results.filter((p) => tab === 3 || p.type === tab);
+  function reset() {
+    cap("");
+    rate("");
+    search("");
+    category("");
+    order("");
+  }
+  function changeStart(date: string) {
+    if (!date) return;
+    const diff = Date.parse(date) - Date.parse(start);
+    const shift = (d: string) =>
+      new Date(Date.parse(d) + diff).toISOString().slice(0, 10);
+    commit({
+      ...trip,
+      start: date,
+      end: shift(end),
+      stops: stops.map((s) => ({ ...s, date: shift(s.date) })),
+    });
+  }
+  const notice = target
+    ? issue ||
+      (warning
+        ? t("После билета выберите отель", "Pick a hotel next")
+        : t("Отпустите на карте или в маршруте", "Drop on map or itinerary"))
+    : message;
+  const planProps = {
+    trip,
+    bill,
+    en,
+    commit,
+    history: [!!past.length, !!future.length],
+    undo,
+    redo,
+    state,
+    book: () => {
+      if (start < day()) {
+        say(t("Обновите даты поездки", "Update travel dates"));
+        document.querySelector<HTMLInputElement>(".filters input")?.focus();
+        return;
+      }
+      const unavailable = route.find((p) => p.capacity < guests);
+      if (unavailable) {
+        say(
+          unavailable.title +
+            t(
+              " · Не хватает мест. Замените позицию.",
+              " · Not enough places. Choose another option.",
+            ),
+        );
+        return;
+      }
+      book(true);
+    },
+  };
+  return (
+    <MotionConfig reducedMotion="user">
+      <main className="planner wrap pb-12" inert={!ready} aria-busy={!ready}>
+        {!live && (
+          <p className="demoBar">
+            {t("Деморежим · цены вымышлены", "Demo · sample prices")}{" "}
+            <a href={en ? "/plan?lang=en" : "/plan"}>
+              {t("К реальным предложениям", "View live offers")} ↗
+            </a>
+          </p>
+        )}
+        <div
+          className={
+            (mode ? "filters picking" : "filters") +
+            (live ? " liveFilters" : "")
+          }
+        >
+          {live && (
+            <label>
+              {t("Откуда", "From")}
+              <select
+                value={origin}
+                onChange={(e) =>
+                  commit({ ...trip, origin: Number(e.target.value) })
+                }
+              >
+                {cities.map(
+                  (c, i) =>
+                    i !== city && (
+                      <option key={i} value={i}>
+                        {c[+en]}
+                      </option>
+                    ),
+                )}
+              </select>
+            </label>
+          )}
+          <label>
+            {live ? t("Куда", "To") : t("Город", "City")}
+            <select
+              value={city}
+              onChange={(e) => {
+                commit({
+                  ...trip,
+                  city: +e.target.value,
+                  origin: live
+                    ? +e.target.value === origin
+                      ? city
+                      : origin
+                    : undefined,
+                  stops: [],
+                });
+                if (stops.length)
+                  say(
+                    t(
+                      "Новый город. Предыдущий маршрут можно вернуть кнопкой отмены.",
+                      "Undo to restore the previous city.",
+                    ),
+                  );
+                area(null);
+                freeze(null);
+                reset();
+                view(null);
+              }}
+            >
+              {cities.map((c, i) => (
+                <option key={i} value={i}>
+                  {c[+en]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {t("Заезд", "Check-in")}
+            <input
+              type="date"
+              min={day()}
+              value={start}
+              onChange={(e) => changeStart(e.target.value)}
+            />
+          </label>
+          <label>
+            {t("Выезд", "Check-out")}
+            <input
+              type="date"
+              min={start}
+              value={end}
+              onChange={(e) =>
+                e.target.value && commit({ ...trip, end: e.target.value })
+              }
+            />
+          </label>
+          <label>
+            {t("Гости", "Guests")}
+            <select
+              value={guests}
+              onChange={(e) => commit({ ...trip, guests: +e.target.value })}
+            >
+              {[1, 2, 3, 4].map((g) => (
+                <option key={g}>{g}</option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="btn"
+            onClick={() => {
+              freeze(bounds);
+              pick(!mode);
+            }}
+          >
+            <Layers size={18} />
+            {mode ? t("На карту", "Map") : t("Подбор", "Pick")}
+          </button>
+        </div>
+        <DndContext
+          id="planner"
+          sensors={sensors}
+          collisionDetection={(args) => {
+            const over = pointerWithin(args);
+            if (!args.pointerCoordinates) return closestCenter(args);
+            return over.sort(
+              (a, b) =>
+                Number(String(b.id).startsWith("s")) -
+                Number(String(a.id).startsWith("s")),
+            );
+          }}
+          onDragStart={(e) => startDrag(String(e.active.id))}
+          onDragCancel={() => startDrag(null)}
+          onDragEnd={({ active, over }) => {
+            startDrag(null);
+            if (!over) return;
+            const id = Number(String(active.id).slice(1)),
+              i = String(over.id).startsWith("s")
+                ? ids.indexOf(Number(String(over.id).slice(1)))
+                : -1;
+            if (String(active.id).startsWith("p"))
+              add(byId[id], i < 0 ? undefined : i);
+            else if (i >= 0)
+              commit({ ...trip, stops: arrayMove(stops, ids.indexOf(id), i) });
+          }}
+        >
+          <div
+            role="status"
+            aria-live="polite"
+            className={"notice " + (issue ? "text-error" : "")}
+          >
+            {notice && (
+              <>
+                {issue || warning ? (
+                  <TriangleAlert size={18} />
+                ) : (
+                  <Check size={18} />
+                )}
+                {notice}
+              </>
+            )}
+          </div>
+          <div className={mode ? "workspace parked" : "workspace"} inert={mode}>
+            <aside className={"panel sheet level" + sheet}>
+              <button
+                className="handleSheet"
+                onPointerDown={(e) => {
+                  e.currentTarget.dataset.start = String(e.clientY);
+                  e.currentTarget.setPointerCapture(e.pointerId);
+                }}
+                onPointerUp={(e) => {
+                  const dy = e.clientY - Number(e.currentTarget.dataset.start);
+                  if (Math.abs(dy) > 18) {
+                    expand(Math.max(0, Math.min(2, sheet - Math.sign(dy))));
+                    e.currentTarget.dataset.moved = "1";
+                  }
+                }}
+                aria-label="Развернуть список"
+                onClick={(e) => {
+                  if (e.currentTarget.dataset.moved) {
+                    delete e.currentTarget.dataset.moved;
+                    return;
+                  }
+                  expand((sheet + 1) % 3);
+                }}
+              >
+                <span />
+              </button>
+              <div className="searchBox">
+                <Search size={18} />
+                <input
+                  aria-label={t("Поиск", "Search")}
+                  list="places"
+                  type="search"
+                  value={query}
+                  onChange={(e) => search(e.target.value)}
+                  placeholder={t("Место или адрес", "Place or address")}
+                />
+                <datalist id="places">
+                  {all.map((p) => (
+                    <option key={p.id} value={p.area}>
+                      {p.title}
+                    </option>
+                  ))}
+                </datalist>
+                <button
+                  aria-label={t("Фильтры", "Filters")}
+                  aria-expanded={extra}
+                  onClick={() => toggle(!extra)}
+                >
+                  <SlidersHorizontal size={19} />
+                </button>
+              </div>
+              {extra && (
+                <div className="extras">
+                  <input
+                    aria-label="Цена до"
+                    type="number"
+                    min={0}
+                    value={max}
+                    onChange={(e) => cap(e.target.value)}
+                    placeholder={t("Цена до ₽", "Max ₽")}
+                  />
+                  <select
+                    aria-label="Рейтинг"
+                    value={stars}
+                    onChange={(e) => rate(e.target.value)}
+                  >
+                    <option value="">{t("Рейтинг", "Rating")}</option>
+                    {[4.6, 4.8, 4.9, 5].map((n) => (
+                      <option value={n} key={n}>
+                        ★ {n}+
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Сортировка"
+                    value={sort}
+                    onChange={(e) => order(e.target.value)}
+                  >
+                    <option value="">{t("Сортировка", "Sort")}</option>
+                    <option value="price">{t("Дешевле", "Price")}</option>
+                    <option value="near">{t("Ближе", "Nearest")}</option>
+                    <option value="rating">{t("Рейтинг", "Rating")}</option>
+                  </select>
+                  <select
+                    aria-label="Категория"
+                    value={kind}
+                    onChange={(e) => category(e.target.value)}
+                  >
+                    <option value="">{t("Все", "All")}</option>
+                    {tab === 1 && (
+                      <>
+                        <option value="air">{t("Самолёт", "Flight")}</option>
+                        <option value="train">{t("Поезд", "Train")}</option>
+                      </>
+                    )}
+                    {tab === 2 &&
+                      all
+                        .filter((p) => p.type === 2)
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.title}
+                          </option>
+                        ))}
+                  </select>
+                  <button className="underline" onClick={reset}>
+                    {t("Сбросить", "Reset")}
+                  </button>
+                </div>
+              )}
+              <div className="tabs">
+                {types(en).map((s, i) => (
+                  <button
+                    key={i}
+                    aria-pressed={tab === i}
+                    onClick={() => {
+                      show(i);
+                      category("");
+                      say("");
+                    }}
+                  >
+                    {s}
+                  </button>
+                ))}
+              </div>
+              {live && (
+                <div className="sourceStatus" role="status">
+                  {!validDates
+                    ? t(
+                        "Выберите даты в ближайшие два года",
+                        "Choose dates within the next two years",
+                      )
+                    : relevant.map(({ source, group, retry }) => (
+                        <span key={source}>
+                          {group?.items[0]
+                            ? names[group.items[0].data.provider]
+                            : names[source]}{" "}
+                          ·{" "}
+                          {!group ? (
+                            t("ищем…", "searching…")
+                          ) : group.status === "done" ? (
+                            group.items.length
+                          ) : (
+                            <>
+                              {group.status === "empty"
+                                ? t("нет предложений", "no results")
+                                : t("нет ответа", "unavailable")}{" "}
+                              <button onClick={retry}>
+                                {t("Повторить", "Retry")}
+                              </button>
+                            </>
+                          )}
+                        </span>
+                      ))}
+                  {loading && <div className="searchProgress" />}
+                  {tab === 1 && (
+                    <div className="transportFilter">
+                      {["", "train", "air"].map((k, i) => (
+                        <button
+                          key={k}
+                          aria-pressed={kind === k}
+                          onClick={() => category(k)}
+                        >
+                          {
+                            (en
+                              ? ["All", "Train", "Flight"]
+                              : ["Все", "Поезд", "Самолёт"])[i]
+                          }
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {tab === 1 && (
+                    <p>
+                      {t(
+                        "Выезд в день заезда. Цены без даты нужно уточнить у продавца.",
+                        "Departure on check-in day. Confirm undated fares with the seller.",
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
+              <motion.div
+                key={tab}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+              >
+                {filtered.map((p) => (
+                  <Listing
+                    key={p.id}
+                    p={p}
+                    en={en}
+                    chosen={ids.includes(p.id)}
+                    more={() => view(p)}
+                    add={() => add(p)}
+                    active={focus === p.id}
+                    hover={hover}
+                    distance={distanceTo(p)}
+                  />
+                ))}
+                {!filtered.length &&
+                  !loading &&
+                  (!live || all.some((p) => tab === 3 || p.type === tab)) && (
+                    <p className="py-5">
+                      {t("Ничего не найдено.", "No results.")}{" "}
+                      <button className="underline" onClick={reset}>
+                        {t("Сбросить", "Reset")}
+                      </button>
+                    </p>
+                  )}
+              </motion.div>
+            </aside>
+            <MapDrop
+              sheet={sheet}
+              city={city}
+              en={en}
+              places={live ? filtered : results}
+              route={live ? route : line.map((id) => byId[id]).filter(Boolean)}
+              active={focus}
+              onHover={hover}
+              onSelect={view}
+              onBounds={area}
+              pending={pending}
+              state={state}
+            />
+          </div>
+          {mode && (
+            <Deck
+              key={city}
+              places={results
+                .filter(
+                  (p) =>
+                    !ids.includes(p.id) &&
+                    (!selection || selection.includes(p.id)),
+                )
+                .sort(
+                  (a, b) => Number(b.type === tab) - Number(a.type === tab),
+                )}
+              en={en}
+              add={add}
+              details={view}
+              undo={undo}
+            />
+          )}
+          <Timeline {...planProps} live={live} />
+          <DragOverlay>
+            {target && (
+              <div className={`rounded-card p-5 tone${target.type}`}>
+                {target.title} · {displayPrice(target, en)}
+              </div>
+            )}
+          </DragOverlay>
+        </DndContext>
+        <div className="mobileNav">
+          <button
+            onClick={() => {
+              pick(false);
+              window.scrollTo(0, 0);
+            }}
+          >
+            <MapIcon size={18} />
+            {t("Карта", "Map")}
+          </button>
+          <button
+            onClick={() => {
+              freeze(bounds);
+              pick(true);
+              window.scrollTo(0, 0);
+            }}
+          >
+            <Layers size={18} />
+            {t("Подбор", "Pick")}
+          </button>
+          <a href="#route">
+            <Route size={18} />
+            {t("Маршрут", "Trip")} · {ids.length}
+          </a>
+        </div>
+        {detail && (
+          <Modal en={en} close={() => view(null)}>
+            <h2 className="mb-5 text-2xl">{detail.title}</h2>
+            <Image
+              className="rounded-card h-52 w-full object-cover"
+              width={460}
+              height={210}
+              unoptimized={!!detail.offer}
+              src={detail.photo}
+              alt={detail.title}
+            />
+            {detail.offer ? (
+              <>
+                <p className="mt-4 font-mono text-lg">
+                  {displayPrice(detail, en)}
+                </p>
+                <OfferInfo q={detail.offer.data} en={en} />
+                {!detail.offer.data.image && (
+                  <p className="mb-3 text-xs">
+                    {t("Фото для примера", "Illustrative photo")}
+                  </p>
+                )}
+              </>
+            ) : (
+              <>
+                <p className="my-4">
+                  ★ {detail.rating} · {detail.area} · {detail.info}
+                </p>
+                <p>
+                  {money(detail.price)}{" "}
+                  {detail.type === 0
+                    ? t("за ночь", "per night")
+                    : t("за гостя", "per guest")}
+                </p>
+                <p className="my-4 text-sm">
+                  {km(reference, detail).toFixed(1)} {t("км от", "km from")} «
+                  {reference.title}» ·{" "}
+                  {t("Фото для примера", "Illustrative photo")}
+                </p>
+              </>
+            )}
+            <button
+              className="btn"
+              disabled={ids.includes(detail.id)}
+              onClick={() => add(detail)}
+            >
+              {ids.includes(detail.id)
+                ? t("Добавлено", "Added")
+                : t("В маршрут", "Add")}
+            </button>
+          </Modal>
+        )}
+        {booking && live && (
+          <Modal en={en} close={() => book(false)}>
+            <h2 className="mb-4 text-2xl">
+              {t("Бронирование", "Booking options")}
+            </h2>
+            <p>
+              {t(
+                "Выберите предложение. Бронь и оплата оформляются на сайте продавца.",
+                "Choose an offer to confirm availability and pay on the seller’s website.",
+              )}
+            </p>
+            {route.map((p) => (
+              <div className="mt-4 border-t pt-4" key={p.id}>
+                <b>
+                  {p.title} · {displayPrice(p, en)}
+                </b>
+                <OfferInfo q={p.offer!.data} en={en} />
+              </div>
+            ))}
+          </Modal>
+        )}
+        {booking && !live && (
+          <Checkout trip={trip} en={en} close={() => book(false)} />
+        )}
+      </main>
+    </MotionConfig>
+  );
+}

@@ -6,6 +6,7 @@ import {
 } from "framer-motion";
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import { TravelLoader } from "../../components/TravelLoader";
 import { Place, displayPrice } from "./catalog";
 function Face({
   p,
@@ -66,25 +67,38 @@ export function Deck({
   add,
   details,
   undo,
+  loading,
+  more,
+  backToMap,
 }: {
+  loading: boolean;
+  more: (type: number) => void;
+  backToMap: () => void;
   places: Place[];
   en: boolean;
-  add: (p: Place) => void;
+  add: (p: Place) => boolean;
   details: (p: Place) => void;
   undo: () => void;
 }) {
   const [passed, pass] = useState<number[]>([]),
-    [last, remember] = useState<number | null>(null),
+    [last, remember] = useState<{ added: boolean; previous: number[] } | null>(
+      null,
+    ),
     [dir, set] = useState(1);
-  const stack = places.filter((p) => !passed.includes(p.id)),
-    p = stack[0];
+  // New results come before the previous round, in their original order.
+  const available = new Map(places.map((p) => [p.id, p]));
+  const seen = new Set(passed);
+  const fresh = places.filter((p) => !seen.has(p.id));
+  const stack = fresh.concat(passed.flatMap((id) => available.get(id) ?? []));
+  const p = stack[0];
   function run(n: number) {
     if (!p) return;
     if (!n) return details(p);
+    if (n > 0 && !add(p)) return;
+    if (fresh.filter((q) => q.type === p.type).length <= 6) more(p.type);
     set(n);
-    remember(n);
-    pass([...passed, p.id]);
-    if (n > 0) add(p);
+    remember({ added: n > 0, previous: passed });
+    pass([...passed.filter((id) => id !== p.id && available.has(id)), p.id]);
     navigator.vibrate?.(12);
   }
   useEffect(() => {
@@ -156,17 +170,17 @@ export function Deck({
             >
               <Face en={en} p={p} run={run} />
             </motion.div>
+          ) : loading ? (
+            <TravelLoader
+              title={en ? "Finding options" : "Подбираем варианты"}
+            />
           ) : (
             <p className="panel">
-              {en ? "All caught up" : "Карточки закончились."}{" "}
-              <button
-                className="underline"
-                onClick={() => {
-                  pass([]);
-                  remember(null);
-                }}
-              >
-                {en ? "Restart" : "Начать заново"}
+              {en
+                ? "No more options in this selection."
+                : "В этой подборке больше нет вариантов."}{" "}
+              <button className="underline" onClick={backToMap}>
+                {en ? "Back to map" : "Вернуться к карте"}
               </button>
             </p>
           )}
@@ -190,8 +204,8 @@ export function Deck({
           <button
             className="secondary"
             onClick={() => {
-              if (last > 0) undo();
-              pass(passed.slice(0, -1));
+              if (last.added) undo();
+              pass(last.previous);
               remember(null);
             }}
           >

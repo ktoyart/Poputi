@@ -1583,3 +1583,113 @@ header .wrap > div:last-child {
   background: var(--color-teal);
   color: white;
 }
+
+.travelLoader {
+  margin: 0 auto 12px;
+  max-width: 380px;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  color: var(--color-indigo);
+  background: #eef6ff;
+  text-align: center;
+}
+.travelLoader strong {
+  display: block;
+  padding: 16px 8px;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+.travelScene {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 320 / 122;
+  background:
+    radial-gradient(circle at 80% 34%, #ffa680 0 7%, transparent 7.4%),
+    linear-gradient(#acd4ff, #dff3ff 70%, #fff1eb);
+}
+.travelHorizon {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  width: 200%;
+  animation: skyline 9s linear infinite;
+}
+.travelHorizon svg {
+  width: 50%;
+  flex: none;
+}
+.travelScene .object {
+  width: 27%;
+  top: -1%;
+  right: 38%;
+  transform: rotate(26deg);
+  animation: cruise 3.6s ease-in-out infinite;
+}
+@keyframes skyline {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes cruise {
+  0%,
+  100% {
+    transform: translate(-6%, 0) rotate(24deg);
+  }
+  50% {
+    transform: translate(6%, 10%) rotate(32deg);
+  }
+}
+.travelLoader.compact {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  border-radius: 14px;
+}
+.travelLoader.compact .travelScene {
+  flex: none;
+  width: 40%;
+  aspect-ratio: 2;
+}
+.travelLoader.compact .object {
+  width: 38%;
+  right: 31%;
+}
+.travelLoader.compact strong {
+  padding: 8px 12px;
+  font-size: 14px;
+}
+@media (max-width: 1023px) {
+  .sheet.level1:has(.travelLoader) {
+    max-height: min(74%, 360px);
+  }
+  .sheet .travelLoader {
+    display: flex;
+    align-items: center;
+    text-align: left;
+  }
+  .sheet .travelScene {
+    flex: none;
+    width: 42%;
+    aspect-ratio: 2;
+  }
+  .sheet .travelScene .object {
+    width: 38%;
+    right: 31%;
+  }
+  .sheet .travelLoader strong {
+    padding: 8px 12px;
+    font-size: 14px;
+  }
+}
+.sourceStatus .travelLoader {
+  width: 100%;
+}
+.loopMark {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  color: var(--color-ink-gray);
+  font-size: 13px;
+}

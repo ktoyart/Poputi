@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -27,6 +27,7 @@ import {
   Route,
   Check,
 } from "lucide-react";
+import { TravelLoader } from "../../components/TravelLoader";
 import { useOffers } from "./useOffers";
 import { OfferInfo } from "./OfferInfo";
 import { names } from "./offer";
@@ -75,7 +76,9 @@ function Listing({
   active,
   hover,
   distance,
+  repeat,
 }: {
+  repeat: boolean;
   p: Place;
   en: boolean;
   chosen: boolean;
@@ -86,7 +89,7 @@ function Listing({
   distance: number;
 }) {
   const { setNodeRef, attributes, listeners, isDragging } = useDraggable({
-    id: "p" + p.id,
+    id: "p" + p.id + (repeat ? ":repeat" : ""),
     disabled: chosen,
   });
   return (
@@ -183,11 +186,12 @@ export default function Planner({
   const storageKey =
     (userId ? "poputi:" + userId : "poputi2") + (live ? ":live" : "");
   const validDates = start >= day() && end <= day(730);
-  const { places, groups, origin } = useOffers(
-    trip,
-    live && ready && validDates,
-    en,
-  );
+  const {
+    places,
+    groups,
+    origin,
+    key: searchKey,
+  } = useOffers(trip, live && ready && validDates, en);
   const all: Place[] = useMemo(
     () => (live ? places : items(city, en)),
     [live, city, en, places],
@@ -204,7 +208,42 @@ export default function Planner({
     (_, i) =>
       tab === 3 || (tab === 1 ? i === 1 || i === 2 : i === (tab === 2 ? 3 : 0)),
   );
-  const loading = live && validDates && relevant.some((g) => !g.group);
+  const loading = live && validDates && relevant.some((g) => g.loading);
+  const next = relevant.find((g) => g.canLoadMore && !g.loading);
+  const [repeat, setRepeat] = useState(false);
+  const sheetRef = useRef<HTMLElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const repeatRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setRepeat(false);
+    sheetRef.current?.scrollTo(0, 0);
+  }, [searchKey, tab, query, max, stars, sort, kind]);
+  function scrollResults() {
+    const sheet = sheetRef.current,
+      list = listRef.current;
+    if (!live || !sheet || !list || drag || mode) return;
+    if (repeatRef.current) {
+      const offset =
+        repeatRef.current.getBoundingClientRect().top -
+        sheet.getBoundingClientRect().top;
+      if (offset <= 0) {
+        sheet.scrollTop +=
+          list.getBoundingClientRect().top -
+          repeatRef.current.getBoundingClientRect().top;
+        setRepeat(false);
+      } else if (offset > sheet.clientHeight + 1200) setRepeat(false);
+      return;
+    }
+    if (sheet.scrollHeight - sheet.scrollTop - sheet.clientHeight < 750) {
+      if (next) next.more();
+      else if (
+        !loading &&
+        filtered.length > 1 &&
+        list.clientHeight > sheet.clientHeight
+      )
+        setRepeat(true);
+    }
+  }
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, {
@@ -381,10 +420,10 @@ export default function Planner({
     say("");
   }
   function add(p: Place, at?: number) {
-    if (ids.includes(p.id)) return;
+    if (ids.includes(p.id)) return false;
     if (stops.length >= 10) {
       say(t("В маршруте уже 10 мест", "Trip limit is 10 stops"));
-      return;
+      return false;
     }
     commit(insert(trip, p, at));
     view(null);
@@ -393,6 +432,7 @@ export default function Planner({
         ? t("Билет добавлен. Выберите отель.", "Ticket added. Choose a hotel.")
         : p.title + t(" · В маршруте", " · Added"),
     );
+    return true;
   }
   useEffect(() => {
     if (!message) return;
@@ -400,7 +440,9 @@ export default function Planner({
     return () => clearTimeout(id);
   }, [message]);
   const target =
-    drag && drag.startsWith("p") ? byId[Number(drag.slice(1))] : null;
+    drag && drag.startsWith("p")
+      ? byId[Number(drag.slice(1).split(":")[0])]
+      : null;
   const issue = target
     ? calculate(insert(trip, target), en).conflicts.find(
         (x) => !bill.conflicts.includes(x),
@@ -439,6 +481,20 @@ export default function Planner({
             : 0,
     );
   const filtered = results.filter((p) => tab === 3 || p.type === tab);
+  const renderListing = (p: Place, repeat = false) => (
+    <Listing
+      key={p.id}
+      p={p}
+      repeat={repeat}
+      en={en}
+      chosen={ids.includes(p.id)}
+      more={() => view(p)}
+      add={() => add(p)}
+      active={focus === p.id}
+      hover={hover}
+      distance={distanceTo(p)}
+    />
+  );
   function reset() {
     cap("");
     rate("");
@@ -599,7 +655,7 @@ export default function Planner({
           <button
             className="btn"
             onClick={() => {
-              freeze(bounds);
+              freeze(bounds?.length ? bounds : null);
               pick(!mode);
             }}
           >
@@ -624,13 +680,13 @@ export default function Planner({
           onDragEnd={({ active, over }) => {
             startDrag(null);
             if (!over) return;
-            const id = Number(String(active.id).slice(1)),
+            const id = Number(String(active.id).slice(1).split(":")[0]),
               i = String(over.id).startsWith("s")
                 ? ids.indexOf(Number(String(over.id).slice(1)))
                 : -1;
-            if (String(active.id).startsWith("p"))
-              add(byId[id], i < 0 ? undefined : i);
-            else if (i >= 0)
+            if (String(active.id).startsWith("p")) {
+              if (byId[id]) add(byId[id], i < 0 ? undefined : i);
+            } else if (i >= 0)
               commit({ ...trip, stops: arrayMove(stops, ids.indexOf(id), i) });
           }}
         >
@@ -651,7 +707,11 @@ export default function Planner({
             )}
           </div>
           <div className={mode ? "workspace parked" : "workspace"} inert={mode}>
-            <aside className={"panel sheet level" + sheet}>
+            <aside
+              ref={sheetRef}
+              onScroll={scrollResults}
+              className={"panel sheet level" + sheet}
+            >
               <button
                 className="handleSheet"
                 onPointerDown={(e) => {
@@ -781,29 +841,51 @@ export default function Planner({
                         "Выберите даты в ближайшие два года",
                         "Choose dates within the next two years",
                       )
-                    : relevant.map(({ source, group, retry }) => (
-                        <span key={source}>
-                          {group?.items[0]
-                            ? names[group.items[0].data.provider]
-                            : names[source]}{" "}
-                          ·{" "}
-                          {!group ? (
-                            t("ищем…", "searching…")
-                          ) : group.status === "done" ? (
-                            group.items.length
-                          ) : (
-                            <>
-                              {group.status === "empty"
-                                ? t("нет предложений", "no results")
-                                : t("нет ответа", "unavailable")}{" "}
-                              <button onClick={retry}>
-                                {t("Повторить", "Retry")}
-                              </button>
-                            </>
-                          )}
-                        </span>
-                      ))}
-                  {loading && <div className="searchProgress" />}
+                    : relevant.map(
+                        ({ source, items, loading, failed, retry }) => (
+                          <span key={source}>
+                            {names[items[0]?.data.provider ?? source]} ·{" "}
+                            {items.length > 0 && items.length}
+                            {loading ? (
+                              items.length > 0 ? (
+                                t(" · обновляем…", " · updating…")
+                              ) : (
+                                t("ищем…", "searching…")
+                              )
+                            ) : failed || !items.length ? (
+                              <>
+                                {failed
+                                  ? items.length
+                                    ? t(
+                                        " · часть данных не обновилась",
+                                        " · partial update failed",
+                                      )
+                                    : t("нет ответа", "unavailable")
+                                  : t("нет предложений", "no results")}{" "}
+                                <button onClick={retry}>
+                                  {t("Повторить", "Retry")}
+                                </button>
+                              </>
+                            ) : null}
+                          </span>
+                        ),
+                      )}
+                  {loading && filtered.length > 0 && (
+                    <div className="searchProgress" />
+                  )}
+                  {loading && !filtered.length && !mode && (
+                    <TravelLoader
+                      title={
+                        tab === 0
+                          ? t("Ищем отели", "Finding hotels")
+                          : tab === 1
+                            ? t("Проверяем билеты", "Checking tickets")
+                            : tab === 2
+                              ? t("Ищем музеи", "Finding museums")
+                              : t("Подбираем варианты", "Finding options")
+                      }
+                    />
+                  )}
                   {tab === 1 && (
                     <div className="transportFilter">
                       {["", "train", "air"].map((k, i) => (
@@ -833,22 +915,38 @@ export default function Planner({
               )}
               <motion.div
                 key={tab}
+                ref={listRef}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
               >
-                {filtered.map((p) => (
-                  <Listing
-                    key={p.id}
-                    p={p}
-                    en={en}
-                    chosen={ids.includes(p.id)}
-                    more={() => view(p)}
-                    add={() => add(p)}
-                    active={focus === p.id}
-                    hover={hover}
-                    distance={distanceTo(p)}
+                {filtered.map((p) => renderListing(p))}
+                {live && filtered.length > 0 && loading && !mode && (
+                  <TravelLoader
+                    compact
+                    title={t("Проверяем предложения", "Checking offers")}
                   />
-                ))}
+                )}
+                {next && !loading && (
+                  <button className="secondary w-full" onClick={next.more}>
+                    {t("Показать ещё", "Show more")}
+                  </button>
+                )}
+                {repeat && filtered.length > 1 && (
+                  <>
+                    <div className="loopMark">
+                      {t("Смотрим по кругу", "Back to the first offers")}
+                      <button
+                        className="underline"
+                        onClick={() => sheetRef.current?.scrollTo(0, 0)}
+                      >
+                        {t("К фильтрам", "Filters")}
+                      </button>
+                    </div>
+                    <div ref={repeatRef}>
+                      {filtered.slice(0, 6).map((p) => renderListing(p, true))}
+                    </div>
+                  </>
+                )}
                 {!filtered.length &&
                   !loading &&
                   (!live || all.some((p) => tab === 3 || p.type === tab)) && (
@@ -877,7 +975,13 @@ export default function Planner({
           </div>
           {mode && (
             <Deck
-              key={city}
+              key={searchKey}
+              loading={live && validDates && groups.some((g) => g.loading)}
+              more={(type) => {
+                if (!selection)
+                  groups[type === 0 ? 0 : type === 2 ? 3 : 1].more();
+              }}
+              backToMap={() => pick(false)}
               places={results
                 .filter(
                   (p) =>
@@ -914,7 +1018,7 @@ export default function Planner({
           </button>
           <button
             onClick={() => {
-              freeze(bounds);
+              freeze(bounds?.length ? bounds : null);
               pick(true);
               window.scrollTo(0, 0);
             }}

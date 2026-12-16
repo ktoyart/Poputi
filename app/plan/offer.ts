@@ -2,6 +2,7 @@ import { z } from "zod";
 
 export const sources = ["hotel", "rail", "air", "place"] as const;
 export type Source = (typeof sources)[number];
+export const pageCount = { hotel: 3, rail: 1, air: 1, place: 3 } as const;
 export const names = {
   hotel: "101Hotels",
   rail: "Яндекс Расписания",

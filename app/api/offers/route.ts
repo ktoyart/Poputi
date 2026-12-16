@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { sources } from "../../plan/offer";
+import { sources, pageCount } from "../../plan/offer";
 import { day } from "../../plan/model";
 import { offers } from "../../../lib/providers";
 import { signOffer } from "../../../lib/sign-offer";
@@ -12,9 +12,11 @@ const params = z
     start: z.iso.date(),
     end: z.iso.date(),
     source: z.enum(sources),
+    page: z.coerce.number().int().positive().default(1),
   })
   .refine(
     (s) =>
+      s.page <= pageCount[s.source] &&
       s.city !== s.origin &&
       s.start >= day() &&
       s.end > s.start &&

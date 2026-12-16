@@ -1,59 +1,127 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { fromOffer } from "./catalog";
-import { sources, type Offer, type Source } from "./offer";
+import { pageCount, type Offer, type Source } from "./offer";
 import type { Trip } from "./model";
 
-type Group = {
-  key: string;
+type Page = {
   items: Offer[];
   status: "done" | "error" | "empty" | "loading";
+  due: number;
 };
+const refreshDelay = 305_000;
+
 function useSource(source: Source, key: string, enabled: boolean) {
-  const [group, update] = useState<Group>();
-  const [attempt, retry] = useState(0);
+  const [result, update] = useState<{ key: string; pages: Page[] }>();
+  const controls = useRef<{ more: () => void; retry: () => void } | null>(null);
   useEffect(() => {
     if (!enabled) return;
+    const pages: Page[] = [];
     const ctrl = new AbortController();
-    const load = async () => {
-      requested = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
+    let running = false;
+    const publish = () => update({ key, pages: pages.slice() });
+
+    // One request at a time per provider, including retries and pagination.
+    async function run() {
+      if (
+        running ||
+        document.hidden ||
+        !navigator.onLine ||
+        ctrl.signal.aborted
+      )
+        return;
+      clearTimeout(timer);
+      const index = pages.findIndex((p) => p.due <= Date.now());
+      if (index < 0) {
+        timer = setTimeout(
+          run,
+          Math.max(0, Math.min(...pages.map((p) => p.due)) - Date.now()),
+        );
+        return;
+      }
+      running = true;
+      const previous = pages[index];
+      pages[index] = { ...previous, status: "loading" };
+      publish();
       try {
-        const res = await fetch("/api/offers?source=" + source + "&" + key, {
-          signal: ctrl.signal,
-        });
+        const res = await fetch(
+          `/api/offers?source=${source}&page=${index + 1}&${key}`,
+          {
+            signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(26_000)]),
+          },
+        );
         if (!res.ok) throw Error();
         const { items }: { items: Offer[] } = await res.json();
-        if (!ctrl.signal.aborted)
-          update({ items, key, status: items.length ? "done" : "empty" });
+        if (!Array.isArray(items)) throw Error();
+        pages[index] = {
+          items,
+          status: items.length ? "done" : "empty",
+          due: Date.now() + (items.length || index > 0 ? refreshDelay : 60_000),
+        };
       } catch {
-        if (!ctrl.signal.aborted) update({ items: [], key, status: "error" });
+        if (ctrl.signal.aborted) return;
+        pages[index] = {
+          items: previous.items,
+          status: "error",
+          due: Date.now() + 32_000,
+        };
       }
+      if (ctrl.signal.aborted) return;
+      publish();
+      running = false;
+      void run();
+    }
+    function more() {
+      if (
+        pages.length >= pageCount[source] ||
+        pages.some((p) => p.status === "loading")
+      )
+        return;
+      pages.push({
+        items: [],
+        status: "loading",
+        due: pages.length ? 0 : Date.now() + 300,
+      });
+      publish();
+      void run();
+    }
+    controls.current = {
+      more,
+      retry() {
+        for (const p of pages)
+          if (p.status === "error" || p.status === "empty") p.due = 0;
+        void run();
+      },
     };
-    const timer = setTimeout(load, 350);
-    const interval = setInterval(() => {
-      if (!document.hidden) void load();
-    }, 305000);
-    const refresh = () => {
-      if (!document.hidden && Date.now() - requested > 300000) {
-        void load();
-      }
-    };
-    let requested = Date.now();
-    document.addEventListener("visibilitychange", refresh);
+    more();
+    document.addEventListener("visibilitychange", run);
+    window.addEventListener("online", run);
     return () => {
+      controls.current = null;
       ctrl.abort();
       clearTimeout(timer);
-      clearInterval(interval);
-      document.removeEventListener("visibilitychange", refresh);
+      document.removeEventListener("visibilitychange", run);
+      window.removeEventListener("online", run);
     };
-  }, [enabled, key, source, attempt]);
+  }, [enabled, key, source]);
+
+  const pages = enabled && result?.key === key ? result.pages : undefined;
+  const items = useMemo(() => {
+    const unique = new Map<number, Offer>();
+    for (const page of pages ?? [])
+      for (const item of page.items)
+        if (!unique.has(item.data.id)) unique.set(item.data.id, item);
+    return Array.from(unique.values());
+  }, [pages]);
   return {
     source,
-    group: enabled && group?.key === key ? group : undefined,
-    retry: () => {
-      update(undefined);
-      retry((v) => v + 1);
-    },
+    items,
+    loading: !pages || pages.some((p) => p.status === "loading"),
+    failed: pages?.some((p) => p.status === "error"),
+    canLoadMore: !!pages && pages.length < pageCount[source],
+    more: () => controls.current?.more(),
+    retry: () => controls.current?.retry(),
   };
 }
 export function useOffers(t: Trip, enabled: boolean, en: boolean) {
@@ -66,16 +134,16 @@ export function useOffers(t: Trip, enabled: boolean, en: boolean) {
     end,
     guests: String(guests),
   }).toString();
-  const hotel = useSource(sources[0], key, enabled),
-    rail = useSource(sources[1], key, enabled),
-    air = useSource(sources[2], key, enabled),
-    place = useSource(sources[3], key, enabled);
+  const hotel = useSource("hotel", key, enabled),
+    rail = useSource("rail", key, enabled),
+    air = useSource("air", key, enabled),
+    place = useSource("place", key, enabled);
   const places = useMemo(
     () =>
-      [hotel.group, rail.group, air.group, place.group].flatMap(
-        (g) => g?.items.map((o) => fromOffer(o, en)) ?? [],
+      [hotel, rail, air, place].flatMap((g) =>
+        g.items.map((o) => fromOffer(o, en)),
       ),
-    [hotel.group, rail.group, air.group, place.group, en],
+    [hotel.items, rail.items, air.items, place.items, en],
   );
-  return { places, groups: [hotel, rail, air, place], origin };
+  return { places, groups: [hotel, rail, air, place], origin, key };
 }

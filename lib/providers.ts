@@ -4,6 +4,7 @@ import { quote, type Quote, type Source } from "../app/plan/offer";
 import { cities } from "../app/plan/catalog";
 
 export type Search = {
+  page?: number;
   city: number;
   origin: number;
   start: string;
@@ -49,11 +50,17 @@ export function sourceURL(k: Source | "train", s: Search) {
       return (
         "https://101hotels.com/main/cities/" +
         hotelCity[s.city] +
+        ["", "/inexpensive", "/center"][(s.page ?? 1) - 1] +
         "?" +
         hotelParams(s)
       );
     case "place":
-      return "https://www.afisha.ru/" + afishaCity[s.city] + "/museum/";
+      return (
+        "https://www.afisha.ru/" +
+        afishaCity[s.city] +
+        "/museum/" +
+        (s.page && s.page > 1 ? `page${s.page}/` : "")
+      );
     case "air":
       return (
         "https://www.aviasales.ru/routes/" +
@@ -82,11 +89,20 @@ export function sourceURL(k: Source | "train", s: Search) {
 }
 function collect() {
   const rows = new Map<number, Quote>();
-  const add = (raw: unknown) => {
-    const row = quote.safeParse(raw);
-    if (row.success) rows.set(row.data.id, row.data);
+  const add = (raw: Record<string, unknown>) => {
+    let row = quote.safeParse(raw);
+    // A changed CDN or a placeholder image should not discard a valid fare.
+    if (!row.success && raw.image !== undefined)
+      row = quote.safeParse({ ...raw, image: undefined });
+    if (row.success && !rows.has(row.data.id)) rows.set(row.data.id, row.data);
   };
   return { add, values: () => Array.from(rows.values()) };
+}
+function numberValue(value: unknown) {
+  if (typeof value === "number") return value;
+  if (typeof value !== "string") return NaN;
+  const normalized = value.replace(/\s/g, "").replace(",", ".");
+  return /^\d+(?:\.\d+)?$/.test(normalized) ? Number(normalized) : NaN;
 }
 export function parsePage(
   provider: Source | "train",
@@ -99,8 +115,10 @@ export function parsePage(
   const link = sourceURL(provider, s);
   const base = { provider, city, checked };
   if (provider === "rail") {
-    const state = html.match(/window\.INITIAL_STATE\s*=\s*(\{[^\n]+\});/);
-    if (!state) return [];
+    const state = html.match(
+      /window\.INITIAL_STATE\s*=\s*(\{[\s\S]*?\})\s*;(?=\s*(?:window\.|<\/script>|$))/,
+    );
+    if (!state) throw Error("Missing rail data");
     const segments = JSON.parse(state[1]).search?.segments;
     const classes: Record<string, string> = {
       sitting: "Сидячий",
@@ -109,14 +127,16 @@ export function parsePage(
       suite: "СВ",
       soft: "Люкс",
     };
-    if (!Array.isArray(segments)) return [];
+    if (!Array.isArray(segments)) throw Error("Missing segments");
     for (const seg of segments) {
-      const dep = seg.departureLocalDt,
-        arr = seg.arrivalLocalDt;
+      const dep = seg?.departureLocalDt,
+        arr = seg?.arrivalLocalDt;
       if (
-        seg.transport?.code !== "train" ||
-        !dep?.startsWith(start + "T") ||
-        !arr ||
+        seg?.transport?.code !== "train" ||
+        typeof dep !== "string" ||
+        !dep.startsWith(start + "T") ||
+        typeof arr !== "string" ||
+        !(Date.parse(arr) > Date.parse(dep)) ||
         seg.isGone ||
         seg.cancelType ||
         "c" + seg.stationFrom?.settlementId !== yandex[origin] ||
@@ -136,7 +156,8 @@ export function parsePage(
         const url = String(fare.orderUrl).replaceAll("&amp;", "&");
         if (
           !url.startsWith("https://travel.yandex.ru/trains/order/") ||
-          !url.includes("when=" + start)
+          !URL.canParse(url) ||
+          new URL(url).searchParams.get("when") !== start
         )
           continue;
         const time = arr.slice(11, 16);
@@ -158,19 +179,19 @@ export function parsePage(
             (arr.slice(0, 10) !== start
               ? " · " + ruDate(arr.slice(0, 10))
               : ""),
-          seats: fare.seats,
+          seats: numberValue(fare.seats),
           time,
           arrival: arr.slice(0, 10),
           lat,
           lng,
-          price: fare.price.value,
+          price: numberValue(fare.price?.value),
           url,
         });
       }
     }
     return values()
       .sort((a, b) => a.price! - b.price!)
-      .slice(0, 50);
+      .slice(0, 100);
   }
   const dom = parse(html);
   if (provider === "hotel") {
@@ -187,12 +208,16 @@ export function parsePage(
     for (const el of dom.querySelectorAll("li.item[itemtype]")) {
       const anchor = el.querySelector("[itemprop=url]"),
         address = el.querySelector("[data-hotel-coords]");
-      const path = anchor?.getAttribute("href");
+      const href = anchor?.getAttribute("href");
+      if (!href || !URL.canParse(href, link)) continue;
+      const hotel = new URL(href, link);
+      const path = hotel.pathname;
       const price = el.querySelector(
         ".item-price [data-price-currency=RUB][data-price-value]",
       );
       if (
-        !path?.startsWith("/main/cities/" + hotelCity[city] + "/") ||
+        hotel.origin !== "https://101hotels.com" ||
+        !path.startsWith("/main/cities/" + hotelCity[city] + "/") ||
         !address ||
         !price
       )
@@ -203,13 +228,14 @@ export function parsePage(
         .map(Number);
       const params = hotelParams(s);
       const room = new URLSearchParams(
-        anchor?.getAttribute("data-query_params"),
+        anchor?.getAttribute("data-query_params") ||
+          el.querySelector(".item-price a")?.getAttribute("data-query_params"),
       );
       for (const key of ["selected_room_id", "selected_placement_id"]) {
-        const value = room.get(key);
+        const value = room.get(key) ?? hotel.searchParams.get(key);
         if (value && /^\d+$/.test(value)) params.set(key, value);
       }
-      const rating = parseFloat(el.querySelector(".rating-value")?.text || "");
+      const rating = numberValue(el.querySelector(".rating-value")?.text);
       add({
         ...base,
         start,
@@ -220,45 +246,58 @@ export function parsePage(
         lng,
         title: clean(anchor?.text),
         address: clean(el.querySelector("[itemprop=streetAddress]")?.text),
-        price: Number(
-          price.getAttribute("data-price-value")?.replace(",", "."),
-        ),
+        price: numberValue(price.getAttribute("data-price-value")),
         detail: clean(el.querySelector(".meal-type")?.text),
-        rating: rating ? rating / 2 : undefined,
+        rating: rating > 0 && rating <= 10 ? rating / 2 : undefined,
         image: el.querySelector("[itemprop=image]")?.getAttribute("src"),
         url: "https://101hotels.com" + path + "?" + params,
       });
     }
   } else if (provider === "place") {
-    const data = dom.querySelector('script[type="application/ld+json"]');
-    if (!data) return [];
-    for (const place of JSON.parse(data.rawText)["@graph"] || []) {
-      if (
-        place["@type"] !== "Place" ||
-        !place.geo ||
-        !place.url?.startsWith(
-          "https://www.afisha.ru/" + afishaCity[city] + "/",
-        )
-      )
+    let recognized = false;
+    for (const script of dom.querySelectorAll(
+      'script[type="application/ld+json"]',
+    )) {
+      let data;
+      try {
+        data = JSON.parse(script.rawText);
+      } catch {
         continue;
-      add({
-        ...base,
-        id: id(place.url),
-        lat: place.geo.latitude,
-        lng: place.geo.longitude,
-        title: place.name,
-        address: place.address?.streetAddress,
-        detail: "",
-        price: null,
-        image: place.image?.url,
-        url: place.url,
-      });
+      }
+      const graph = data?.["@graph"] ?? data;
+      for (const place of Array.isArray(graph) ? graph : [graph]) {
+        if (place?.["@type"] !== "Place") continue;
+        recognized = true;
+        if (
+          typeof place.url !== "string" ||
+          !place.url.startsWith(
+            "https://www.afisha.ru/" + afishaCity[city] + "/",
+          )
+        )
+          continue;
+        add({
+          ...base,
+          id: id(place.url),
+          lat: numberValue(place.geo?.latitude),
+          lng: numberValue(place.geo?.longitude),
+          title: place.name,
+          address: place.address?.streetAddress,
+          detail: "",
+          price: null,
+          image: place.image?.url ?? place.image,
+          url: place.url,
+        });
+      }
     }
+    if (!recognized && (s.page ?? 1) === 1) throw Error("Missing museum data");
   } else if (provider === "air") {
-    for (const el of dom.querySelectorAll(".airlineCard")) {
+    const cards = dom.querySelectorAll(".airlineCard");
+    if (!cards.length) throw Error("Missing airlines");
+    for (const el of cards) {
       const name = clean(el.querySelector(".text")?.text),
         cost = el.querySelector(".price")?.text;
-      if (!name || !cost?.includes("₽")) continue;
+      const amount = cost?.match(/([\d\s]+(?:[.,]\d{1,2})?)\s*₽/);
+      if (!name || !amount) continue;
       const [lat, lng] = airports[city];
       add({
         ...base,
@@ -268,18 +307,18 @@ export function parsePage(
         address: route(s),
         lat,
         lng,
-        price: Number(cost.replace(/\D/g, "")),
+        price: numberValue(amount[1]),
         detail: clean(el.querySelector(".days")?.text),
         url: link,
       });
     }
   } else {
     const data = dom.querySelector("script[data-ti=product-markup]");
-    if (!data) return [];
+    if (!data) throw Error("Missing train data");
     const product = JSON.parse(data.rawText);
     if (product.offers?.priceCurrency !== "RUB") return [];
     for (const fare of product.offers.offers || []) {
-      const train = fare.itemOffered;
+      const train = fare?.itemOffered;
       if (train?.["@type"] !== "TrainTrip" || !train.trainNumber) continue;
       const [lat, lng] = centers[city];
       add({
@@ -288,15 +327,15 @@ export function parsePage(
         id: id(link + train.trainNumber + fare.category),
         title: "Поезд " + train.trainNumber + " · " + fare.category,
         address: route(s),
-        detail: train.arrivalStation?.name,
-        price: fare.price,
+        detail: train.arrivalStation?.name ?? "",
+        price: numberValue(fare.price),
         lat,
         lng,
         url: link,
       });
     }
   }
-  return values().slice(0, 24);
+  return values().slice(0, 100);
 }
 
 const cache = new Map<string, { until: number; result: Promise<Quote[]> }>();

@@ -70,7 +70,7 @@ export default function PriceMap({
             {
               id: "floor",
               type: "background",
-              paint: { "background-color": "#fff1eb" },
+              paint: { "background-color": "#eff6ef" },
             },
             {
               id: "map",
@@ -121,7 +121,7 @@ export default function PriceMap({
         type: "line",
         source: "path",
         paint: {
-          "line-color": "#f45813",
+          "line-color": "#106347",
           "line-width": 5,
           "line-dasharray": [2, 1.3],
         },

@@ -107,6 +107,7 @@ function Listing({
         <Image
           draggable={false}
           unoptimized={!!p.offer}
+          loading={active || !p.offer ? "eager" : "lazy"}
           src={p.photo}
           alt=""
           width={110}
@@ -585,6 +586,7 @@ export default function Planner({
   return (
     <MotionConfig reducedMotion="user">
       <main className="planner wrap pb-12" inert={!ready} aria-busy={!ready}>
+        <h1 className="sr-only">{t("Планировщик поездки", "Trip planner")}</h1>
         {!live && (
           <p className="demoBar">
             {t("Деморежим · цены вымышлены", "Demo · sample prices")}{" "}
@@ -684,7 +686,7 @@ export default function Planner({
               pick(!mode);
             }}
           >
-            <Layers size={18} />
+            {mode ? <MapIcon size={18} /> : <Layers size={18} />}
             {mode ? t("На карту", "Map") : t("Подбор", "Pick")}
           </button>
         </div>
@@ -988,7 +990,7 @@ export default function Planner({
                   </>
                 )}
                 {noResults && (
-                  <div className="py-4" role="status">
+                  <div className="emptyResults" role="status">
                     <strong>
                       {failedSearch
                         ? t("Ошибка поиска", "Search failed")
@@ -1114,7 +1116,7 @@ export default function Planner({
           <Modal en={en} close={() => view(null)}>
             <h2 className="mb-5 text-2xl">{detail.title}</h2>
             <Image
-              className="rounded-card h-52 w-full object-cover"
+              className="placePhoto rounded-card h-52 w-full object-cover"
               width={460}
               height={210}
               unoptimized={!!detail.offer}

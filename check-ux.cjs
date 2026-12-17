@@ -8,11 +8,20 @@ const base = process.env.TEST_URL || "http://127.0.0.1:3000";
   page.setDefaultTimeout(12000);
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (message) => {
+    if (
+      message.type() === "error" &&
+      /hydration|hydrated|Minified React error/.test(message.text())
+    )
+      errors.push(message.text());
+  });
   const open = async (path) => {
     const response = await page.goto(base + path, {
       waitUntil: "domcontentloaded",
     });
     assert.equal(response.status(), 200);
+    if (path === "/" || path === "/?lang=en")
+      await page.locator(".destination:not([inert])").waitFor();
     assert.doesNotMatch(await response.text(), /Загружаем поездку|Мои брони/);
   };
   const button = (name) => page.getByRole("button", { name, exact: true });
@@ -53,7 +62,17 @@ const base = process.env.TEST_URL || "http://127.0.0.1:3000";
         en ? "My trips — Poputi" : "Мои поездки — Попути",
       );
     }
-    await open("/plan");
+    await open("/");
+    const destination = page.getByRole("combobox", {
+      name: "Найти другой город",
+    });
+    await destination.fill("Сочи");
+    await page.getByRole("option", { name: /^Сочи/ }).first().click();
+    await page.locator("main[aria-busy=false]").waitFor();
+    assert.equal(
+      await page.getByRole("combobox", { name: "Куда" }).inputValue(),
+      "Сочи",
+    );
     await page.getByText("Ошибка поиска", { exact: true }).waitFor();
     assert.doesNotMatch(await page.locator("#route").innerText(), /0\s*₽/);
     await button("Добавить первое место").click();
@@ -68,6 +87,26 @@ const base = process.env.TEST_URL || "http://127.0.0.1:3000";
       await page.getByRole("combobox", { name: "Откуда" }).count(),
       0,
     );
+    await open("/plan?demo=1");
+    await page.locator("main[aria-busy=false]").waitFor();
+    const card = page.locator(".handle").first();
+    await card.dragTo(page.locator(".city"), {
+      targetPosition: { x: 80, y: 112 },
+      steps: 20,
+    });
+    await page.locator("#route").getByText("Дом на Неве").waitFor();
+    await button("Билеты").click();
+    await button("В маршрут").first().click();
+    await button("Ниже").first().click();
+    assert.equal(
+      await page.locator(".stop h3").first().innerText(),
+      "Дом на Неве",
+    );
+    await button("Отменить").click();
+    assert.equal(
+      await page.locator(".stop h3").first().innerText(),
+      "Рейс в Пулково",
+    );
     await page.setViewportSize({ width: 390, height: 844 });
     await open("/?lang=en");
     assert.equal(
@@ -78,8 +117,50 @@ const base = process.env.TEST_URL || "http://127.0.0.1:3000";
     await page.locator("#route .stop").nth(2).waitFor();
     assert.equal(await page.title(), "Planner — Poputi");
     assert.equal(await page.evaluate(() => document.body.scrollWidth), 390);
+    await page.locator(".mobileNav button").last().click();
+    const face = page.locator(".face").first();
+    await face.waitFor();
+    const box = await face.boundingBox();
+    await page.mouse.move(box.x + 40, box.y + 110);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width - 10, box.y + 110, { steps: 14 });
+    await page.mouse.up();
+    await page.locator("#route .stop").nth(3).waitFor();
+    await button("Undo").first().click();
+    assert.equal(await page.locator("#route .stop").count(), 3);
+    for (const path of [
+      "/",
+      "/?lang=en",
+      "/bookings",
+      "/privacy",
+      "/plan?sample=1#route",
+    ]) {
+      await open(path);
+      if (path.includes("plan"))
+        await page.locator("main[aria-busy=false]").waitFor();
+      for (const width of [320, 390, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        assert.equal(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+          width,
+          path + " at " + width,
+        );
+        if (process.env.UX_SCREENSHOTS && [320, 390, 1440].includes(width)) {
+          const name =
+            path.slice(1).split("?")[0] || (path === "/" ? "home" : "english");
+          await page.screenshot({
+            path: "/tmp/poputi-ux-" + name + width + ".png",
+            fullPage: true,
+          });
+        }
+      }
+    }
     assert.deepEqual(errors, []);
     console.log("UX PASS");
+  } catch (error) {
+    console.log(errors, (await page.locator("body").innerText()).slice(0, 480));
+    await page.screenshot({ path: "/tmp/poputi-ux-failure.png" });
+    throw error;
   } finally {
     await browser.close();
   }

@@ -45,6 +45,7 @@ export function CityChoice({
   return (
     <Choice
       mode="city"
+      placeholder={value === -1 ? label : undefined}
       label={label}
       en={en}
       value={String(value)}

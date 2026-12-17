@@ -10,17 +10,15 @@ export default async function Policy() {
   return (
     <>
       <Header en={en} />
-      <main className="mx-auto grid max-w-2xl gap-6 p-6 leading-relaxed">
-        <h2 className="text-3xl">{t("Конфиденциальность", "Privacy")}</h2>
+      <main className="policy reading">
+        <h1>{t("Конфиденциальность", "Privacy")}</h1>
         <p>
           {t(
             "Реальные заказы вы оформляете у продавцов. Для пробной брони используйте вымышленные контакты. Сервер проверяет их без записи в базу. Попути не запрашивает реквизиты карты, не списывает деньги и не отправляет письма.",
             "Real bookings are made on sellers’ websites. Use fictional contact details for demo bookings. The server validates them without storing them in the database. Poputi does not request card details, take payments or send emails.",
           )}
         </p>
-        <h3 className="font-bold">
-          {t("Аккаунт и cookie", "Account and cookies")}
-        </h3>
+        <h2>{t("Аккаунт и cookie", "Account and cookies")}</h2>
         <p>
           {t(
             "При регистрации сохраняются email и хеш пароля. Для входа нужны служебные cookie. С опцией «Запомнить меня» сессия действует до 30 дней и может продлеваться при использовании сервиса. Без неё браузер получает сеансовую cookie. Выйти можно через значок аккаунта в шапке.",
@@ -33,7 +31,7 @@ export default async function Policy() {
             "To protect sign-in, the server stores session data including browser information and your IP address, and limits request frequency.",
           )}
         </p>
-        <h3 className="font-bold">{t("Ваши поездки", "Your trips")}</h3>
+        <h2>{t("Ваши поездки", "Your trips")}</h2>
         <p>
           {t(
             "Гостевой черновик остаётся в браузере до очистки данных сайта. После входа черновик хранится в текущей вкладке. Сохраните нужные маршруты перед выходом. При входе сохранённые поездки гостя из этого браузера переходят в аккаунт.",
@@ -46,9 +44,7 @@ export default async function Policy() {
             "The server stores the itinerary, dates, guest count, total, status and owner ID. When you select Share, anyone with the link can view a copy. Keep personal information out of your itinerary.",
           )}
         </p>
-        <h3 className="font-bold">
-          {t("Сроки хранения и удаление", "Retention and deletion")}
-        </h3>
+        <h2>{t("Сроки хранения и удаление", "Retention and deletion")}</h2>
         <p>
           {t(
             "Гостевая cookie действует 90 дней. Если она истечёт или вы удалите её до входа, доступ к истории будет потерян. Сами записи останутся на сервере. Аккаунт, сохранённые маршруты и пробные брони хранятся бессрочно, пока их не удалят.",
@@ -78,7 +74,7 @@ export default async function Policy() {
             ". Specify what to remove and include your account email or demo booking number. Never send your password.",
           )}
         </p>
-        <h3 className="font-bold">{t("Поиск и карты", "Search and maps")}</h3>
+        <h2>{t("Поиск и карты", "Search and maps")}</h2>
         <p>
           {t(
             "Для поиска сервер передаёт поставщикам город, направление, даты и число гостей. Фотографии загружаются с сайтов поставщиков. При переходе к бронированию действуют правила выбранного продавца.",

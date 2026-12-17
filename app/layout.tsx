@@ -1,9 +1,10 @@
-import "@fontsource/oswald/700.css";
+import "@fontsource/onest/600.css";
 import "@fontsource/onest/400.css";
 import "@fontsource/onest/500.css";
 import "@fontsource/onest/700.css";
-import "@fontsource/jetbrains-mono/700.css";
+
 import "./globals.css";
+import "./home.css";
 import { isEnglish } from "./locale";
 export default async function Layout({
   children,

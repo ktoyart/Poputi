@@ -1,5 +1,5 @@
 import { currentUser, storageEnabled } from "../../lib/auth";
-import { Header, Button, Card } from "../../components/UI";
+import { Header, Button, Card, Footer } from "../../components/UI";
 import { Receipt } from "../../components/Receipt";
 import { identity, list } from "../storage";
 import { Action, Print, Remove } from "./Action";
@@ -15,8 +15,8 @@ export default async function Bookings() {
   return (
     <>
       <Header en={en} />
-      <main className="mx-auto max-w-3xl p-5">
-        <h2 className="my-6 text-4xl">{en ? "My trips" : "Мои поездки"}</h2>
+      <main className="trips reading">
+        <h1>{en ? "My trips" : "Мои поездки"}</h1>
         <p className="mb-6">
           {!storageEnabled
             ? en
@@ -34,9 +34,9 @@ export default async function Bookings() {
             : "Управлять бронями, оформленными у продавцов, можно на их сайтах."}
         </p>
         {!records.length && (
-          <div className="grid justify-items-start gap-6">
+          <div className="emptyTrips">
             {storageEnabled && (
-              <p>{en ? "No trips yet." : "Здесь пока нет поездок."}</p>
+              <h2>{en ? "No trips yet" : "Здесь пока нет поездок"}</h2>
             )}
             <Button href={en ? "/plan?lang=en" : "/plan"}>
               {en ? "Plan a trip" : "Собрать поездку"}
@@ -120,6 +120,7 @@ export default async function Bookings() {
           </div>
         ))}
       </main>
+      <Footer en={en} />
     </>
   );
 }

@@ -5,6 +5,7 @@ import { useDroppable } from "@dnd-kit/core";
 import { useSortable, SortableContext } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import {
+  Plus,
   ArrowUp,
   ArrowDown,
   X,
@@ -108,7 +109,10 @@ export function Timeline({
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-2xl">
           {t("Мой маршрут", "My trip")}
-          {stops.length > 0 && " · " + stops.length}
+          {stops.length > 0 && (
+            <span className="routeCount">{stops.length}</span>
+          )}
+          {!live && <span className="tag">{t("Демо", "Demo")}</span>}
         </h2>
         <button
           aria-label={t("Отменить", "Undo")}
@@ -137,14 +141,15 @@ export function Timeline({
         />
       </div>
       {!stops.length && (
-        <div>
-          <p className="my-5">
+        <div className="emptyRoute">
+          <p>
             {t(
               "Перетащите карточку сюда или нажмите «В маршрут».",
               "Drag a card here or press Add.",
             )}
           </p>
           <button className="btn" onClick={startTrip}>
+            <Plus size={18} />
             {t("Добавить первое место", "Add your first stop")}
           </button>
         </div>

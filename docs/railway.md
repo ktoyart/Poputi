@@ -1,0 +1,7 @@
+# Панорама для главной страницы
+
+Иллюстрация создана встроенным инструментом ImageGen и сохранена в [public/railway.webp](../public/railway.webp).
+
+## Запрос
+
+Create a single ultra-wide landscape panoramic website hero illustration, aspect ratio 3:1. Beautiful modern travel poster, crisp contemporary editorial art direction, confident simplified cut paper vector shapes with a fine subtle lithographic grain, painterly light. Edge-to-edge, no frame. A dreamy summer train journey through the green Caucasus mountains. STRICT COMPOSITION: the ENTIRE LEFT 46% is very pale soft mint sky fading into extremely faint distant mint hills near the bottom, empty low contrast negative space reserved for overlay. All action on the RIGHT. In right half a recognizable elegant red and ivory streamlined passenger train snakes leftwards toward us on a curving arched stone railway viaduct above a turquoise alpine lake, behind it layers of jade, blue-green mountains with warm snowy peaks in sun, pale luminous buttery yellow sun disc above, two or three delicate birds, elongated white clouds, a few tiny warm red roof cabins, dark pine trees and leafy forest framing far right and bottom right. Train nose at x=65%, y=61%, tail runs off right edge. Rich emerald shadows, refreshing mint and pistachio light, serene and uplifting, sophisticated illustrated print with exquisite tiny details and clean large masses, good depth. Avoid busy lines. No text, no typography, no logo, no UI elements, no watermark.

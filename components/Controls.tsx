@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { ChevronDown, Globe, Menu, X } from "lucide-react";
+import { CityChoice } from "../app/plan/CityChoice";
+import { ChevronDown, Globe, Menu, X, Search } from "lucide-react";
 export function Dropdown({
   label,
   children,
@@ -69,23 +70,31 @@ export function Language({ en }: { en: boolean }) {
     </Dropdown>
   );
 }
-export function Effects({ en }: { en: boolean }) {
+
+export function Destination({ en }: { en: boolean }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const label = en ? "Find another city" : "Найти другой город";
+  return (
+    <div className="destination" inert={!ready}>
+      <Search size={19} />
+      <CityChoice
+        label={label}
+        en={en}
+        value={-1}
+        onChange={(city) =>
+          location.assign("/plan?city=" + city + (en ? "&lang=en" : ""))
+        }
+      />
+    </div>
+  );
+}
+export function PlannerCode({ en }: { en: boolean }) {
   const [url, set] = useState("");
   useEffect(() => {
     set(location.origin + "/plan" + (en ? "?lang=en" : ""));
-    const obs = new IntersectionObserver((entries) =>
-      entries.forEach((e) => {
-        if (e.isIntersecting) {
-          e.target.classList.add("seen");
-          obs.unobserve(e.target);
-        }
-      }),
-    );
-    document.querySelectorAll(".reveal").forEach((el) => {
-      el.classList.add("ready");
-      obs.observe(el);
-    });
-    return () => obs.disconnect();
   }, [en]);
-  return url ? <QRCodeSVG value={url} size={146} marginSize={3} /> : null;
+  return url ? (
+    <QRCodeSVG value={url} size={146} marginSize={3} fgColor="#12392f" />
+  ) : null;
 }

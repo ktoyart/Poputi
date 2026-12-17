@@ -1,25 +1,19 @@
 import { Account } from "./Account";
 import { currentUser, storageEnabled } from "../lib/auth";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { Art } from "./Art";
+import { ArrowRight, Map, Route, Luggage } from "lucide-react";
+
 import { Dropdown, Language } from "./Controls";
-export const names = (en: boolean) =>
-  en
-    ? ["Hotels", "Tickets", "Activities", "Itinerary"]
-    : ["Отели", "Билеты", "Развлечения", "Маршрут"];
 export function Button({
   href,
   children,
-  external = false,
 }: {
   href: string;
   children: React.ReactNode;
-  external?: boolean;
 }) {
   return (
     <a className="btn" href={href}>
       {children}
-      {external ? <ArrowUpRight size={20} /> : <ArrowRight size={22} />}
+      <ArrowRight size={19} />
     </a>
   );
 }
@@ -32,11 +26,21 @@ export async function Header({
 }) {
   const user = await currentUser();
   const home = "/" + (en ? "?lang=en" : "");
+  const actionHref = plan ? "#route" : "/plan" + (en ? "?lang=en" : "");
+  const actionLabel = plan
+    ? en
+      ? "My trip"
+      : "Маршрут"
+    : en
+      ? "Open map"
+      : "Открыть карту";
   const nav = (
     <>
-      <a href={home + "#how"}>{en ? "How it works" : "Как это работает"}</a>
       <a href={home + "#ideas"}>{en ? "Trip ideas" : "Идеи поездок"}</a>
+      <a href={home + "#how"}>{en ? "How it works" : "Как это работает"}</a>
+      <a href={home + "#faq"}>{en ? "FAQ" : "Вопросы"}</a>
       <a href={en ? "/bookings?lang=en" : "/bookings"}>
+        <Luggage size={17} />
         {en ? "My trips" : "Мои поездки"}
       </a>
     </>
@@ -47,16 +51,13 @@ export async function Header({
         <a className="brand" href={home}>
           <svg viewBox="0 0 52 46" width="48" aria-hidden="true">
             <path
-              fill="#ff5800"
+              fill="#117654"
               d="M0 42L10 9 25 3 15 36ZM18 36L28 3 38 10 28 43ZM31 43L41 10 52 4 42 36Z"
             />
           </svg>
           {en ? "Poputi" : "Попути"}
         </a>
-        <nav>
-          <a href={home + "#faq"}>{en ? "FAQ" : "Вопросы"}</a>
-          {nav}
-        </nav>
+        <nav>{nav}</nav>
         <div className="flex items-center gap-3 lg:gap-7">
           <Language en={en} />
           {storageEnabled && (
@@ -65,21 +66,15 @@ export async function Header({
               user={user ? { id: user.id, email: user.email } : null}
             />
           )}
-          <Button
-            external
-            href={plan ? "#route" : "/plan" + (en ? "?lang=en" : "")}
-          >
-            {plan
-              ? en
-                ? "My trip"
-                : "Маршрут"
-              : en
-                ? "Open map"
-                : "Открыть карту"}
-          </Button>
+          <a className="btn" href={actionHref}>
+            {plan ? <Route size={18} /> : <Map size={18} />}
+            {actionLabel}
+          </a>
           <Dropdown kind="burger" label={en ? "Menu" : "Меню"}>
-            <a href={home + "#faq"}>{en ? "FAQ" : "Вопросы"}</a>
             {nav}
+            <a className="menuPlan" href={actionHref}>
+              {actionLabel}
+            </a>
           </Dropdown>
         </div>
       </div>
@@ -91,64 +86,6 @@ export function Card({ children }: { children: React.ReactNode }) {
     <article className="rounded-card border-hairline bg-canvas border p-4">
       {children}
     </article>
-  );
-}
-export function Tile({ i, en }: { i: number; en: boolean }) {
-  return (
-    <a
-      id={"tile" + i}
-      className={"tile reveal tone" + i}
-      href={"/plan?type=" + i + (en ? "&lang=en" : "")}
-    >
-      <div>
-        <h2>{names(en)[i]}</h2>
-        <p>
-          {
-            (en
-              ? [
-                  "Find a stay near your favourite places.",
-                  "Choose a flight or a train.",
-                  "Find tours, museums and walks.",
-                  "Bring every stop together.",
-                ]
-              : [
-                  "Выберите, где остановиться рядом с любимыми местами.",
-                  "Найдите удобный рейс или поезд.",
-                  "Добавьте экскурсии, музеи и прогулки.",
-                  "Соберите все планы в одну поездку.",
-                ])[i]
-          }
-        </p>
-        <strong className="flex items-center gap-2">
-          {en ? "Explore" : "Изучить"} <ArrowRight size={20} />
-        </strong>
-      </div>
-      <Art index={i} />
-    </a>
-  );
-}
-export function Stat({ value, label }: { value: string; label: string }) {
-  return (
-    <div>
-      <b className="font-display text-5xl md:text-7xl">{value}</b>
-      <p className="mt-4">{label}</p>
-    </div>
-  );
-}
-export function Section({
-  id,
-  title,
-  children,
-}: {
-  id: string;
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <section className="wrap reveal py-16 md:py-24" id={id}>
-      <h2 className="mb-9 text-3xl">{title}</h2>
-      {children}
-    </section>
   );
 }
 export function Footer({ en }: { en: boolean }) {

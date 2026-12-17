@@ -47,6 +47,8 @@ const base = process.env.TEST_URL || "http://localhost:3000";
     await to.press("Enter");
     await p.locator('iframe[title*="Сочи"]').waitFor({ state: "attached" });
     assert.equal((await trip()).city, 3);
+    assert.equal(await from.count(), 0);
+    await p.getByRole("button", { name: "Билеты", exact:true }).click();
     await from.fill("спб");
     await from.press("Enter");
     await p.waitForTimeout(200);

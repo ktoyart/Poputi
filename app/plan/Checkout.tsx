@@ -56,7 +56,13 @@ export function Checkout({
         throw Error(t("Бронь отменена", "Cancelled"));
       go(r.status === "confirmed" ? 3 : 2);
     } catch (e) {
-      warn(e instanceof Error ? e.message : "Ошибка");
+      warn(
+        en
+          ? "Could not confirm the demo booking. Check the trip and try again."
+          : e instanceof Error
+            ? e.message
+            : "Ошибка",
+      );
     } finally {
       set(false);
     }
@@ -143,7 +149,11 @@ export function Checkout({
               "Согласен на обработку данных.",
               "I consent to data processing.",
             )}{" "}
-            <a href="/privacy" className="underline" target="_blank">
+            <a
+              href={en ? "/privacy?lang=en" : "/privacy"}
+              className="underline"
+              target="_blank"
+            >
               {t("Политика", "Privacy")}
             </a>
           </label>
@@ -182,8 +192,8 @@ export function Checkout({
         <>
           <p>
             {t(
-              "Это симуляция платежа. Деньги не списываются.",
-              "Simulation only. No charges.",
+              "После подтверждения изменится только статус пробной брони в разделе «Мои поездки». Деньги не спишутся, продавец не получит заказ.",
+              "Only the demo status in My trips will change. No payment or order will be sent to a seller.",
             )}
           </p>
           <button className="btn mt-6" disabled={busy} onClick={submit}>
@@ -201,7 +211,7 @@ export function Checkout({
             className="btn"
             href={"/bookings" + (en ? "?lang=en" : "") + "#" + id}
           >
-            {t("Мои брони", "My bookings")}
+            {t("Мои поездки", "My trips")}
           </a>
         </>
       )}

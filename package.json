@@ -9,6 +9,7 @@
     "postinstall": "prisma generate",
     "db:init": "prisma db execute --file prisma/init.sql --schema prisma/schema.prisma",
     "test": "node check.cjs",
+    "test:ux": "node check-ux.cjs",
     "test:auth": "node check-auth.cjs",
     "test:offers": "node check-offers.cjs",
     "test:stream": "node check-stream.cjs",

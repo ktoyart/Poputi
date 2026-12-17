@@ -3,12 +3,10 @@ import { Header, Button, Card } from "../../components/UI";
 import { Receipt } from "../../components/Receipt";
 import { identity, list } from "../storage";
 import { Action, Print, Remove } from "./Action";
-export default async function Bookings({
-  searchParams,
-}: {
-  searchParams: Promise<{ lang?: string }>;
-}) {
-  const en = (await searchParams).lang === "en",
+import { isEnglish, pageMetadata } from "../locale";
+export const generateMetadata = pageMetadata("Мои поездки", "My trips");
+export default async function Bookings() {
+  const en = await isEnglish(),
     user = await currentUser(),
     owner = await identity(),
     records = storageEnabled && owner ? await list(owner) : [],
@@ -18,7 +16,7 @@ export default async function Bookings({
     <>
       <Header en={en} />
       <main className="mx-auto max-w-3xl p-5">
-        <h2 className="my-6 text-4xl">{en ? "Bookings" : "Мои брони"}</h2>
+        <h2 className="my-6 text-4xl">{en ? "My trips" : "Мои поездки"}</h2>
         <p className="mb-6">
           {!storageEnabled
             ? en
@@ -38,7 +36,7 @@ export default async function Bookings({
         {!records.length && (
           <div className="grid justify-items-start gap-6">
             {storageEnabled && (
-              <p>{en ? "No bookings yet." : "Здесь пока нет поездок."}</p>
+              <p>{en ? "No trips yet." : "Здесь пока нет поездок."}</p>
             )}
             <Button href={en ? "/plan?lang=en" : "/plan"}>
               {en ? "Plan a trip" : "Собрать поездку"}
@@ -109,7 +107,10 @@ export default async function Bookings({
                   {en ? "Open trip" : "Открыть в планировщике"}
                 </a>
                 {r.kind === "share" && (
-                  <a className="secondary" href={"/trip/" + r.id}>
+                  <a
+                    className="secondary"
+                    href={"/trip/" + r.id + (en ? "?lang=en" : "")}
+                  >
                     {en ? "Public link" : "Ссылка"}
                   </a>
                 )}

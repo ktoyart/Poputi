@@ -37,16 +37,10 @@ export async function Header({
       <a href={home + "#how"}>{en ? "How it works" : "Как это работает"}</a>
       <a href={home + "#ideas"}>{en ? "Trip ideas" : "Идеи поездок"}</a>
       <a href={en ? "/bookings?lang=en" : "/bookings"}>
-        {en ? "Bookings" : "Мои брони"}
+        {en ? "My trips" : "Мои поездки"}
       </a>
     </>
   );
-  const options = names(en).map((n, i) => (
-    <a key={i} href={"/plan?type=" + i + (en ? "&lang=en" : "")}>
-      {n}
-      <ArrowUpRight size={17} />
-    </a>
-  ));
   return (
     <header>
       <div className="wrap flex items-center justify-between">
@@ -57,10 +51,10 @@ export async function Header({
               d="M0 42L10 9 25 3 15 36ZM18 36L28 3 38 10 28 43ZM31 43L41 10 52 4 42 36Z"
             />
           </svg>
-          Попути
+          {en ? "Poputi" : "Попути"}
         </a>
         <nav>
-          <Dropdown label={en ? "Features" : "Возможности"}>{options}</Dropdown>
+          <a href={home + "#faq"}>{en ? "FAQ" : "Вопросы"}</a>
           {nav}
         </nav>
         <div className="flex items-center gap-3 lg:gap-7">
@@ -84,7 +78,7 @@ export async function Header({
                 : "Открыть карту"}
           </Button>
           <Dropdown kind="burger" label={en ? "Menu" : "Меню"}>
-            {options}
+            <a href={home + "#faq"}>{en ? "FAQ" : "Вопросы"}</a>
             {nav}
           </Dropdown>
         </div>
@@ -161,47 +155,8 @@ export function Footer({ en }: { en: boolean }) {
   return (
     <footer className="bg-footer py-12 text-xs text-white">
       <div className="wrap">
-        <div className="grid grid-cols-2 gap-6 md:grid-cols-6">
-          {[
-            ...names(en),
-            en ? "Guide" : "Справка",
-            en ? "Planning" : "Планирование",
-          ].map((n, i) => (
-            <div key={n}>
-              <b>{n}</b>
-              <a
-                className="mt-3 block hover:underline"
-                href={
-                  i < 4
-                    ? "/plan?type=" + i + (en ? "&lang=en" : "")
-                    : "/" + (en ? "?lang=en" : "") + (i === 4 ? "#faq" : "#how")
-                }
-              >
-                {
-                  (en
-                    ? [
-                        "Find a hotel",
-                        "Find tickets",
-                        "Find activities",
-                        "View trip",
-                        "FAQ",
-                        "How it works",
-                      ]
-                    : [
-                        "Найти отель",
-                        "Выбрать билет",
-                        "Найти занятие",
-                        "Моя поездка",
-                        "Частые вопросы",
-                        "Как это работает",
-                      ])[i]
-                }
-              </a>
-            </div>
-          ))}
-        </div>
-        <p className="mt-12">
-          © Попути 2026.{" "}
+        <p>
+          © {en ? "Poputi" : "Попути"} 2026.{" "}
           {en
             ? "Prices can change. Confirm availability and book directly with sellers."
             : "Цены могут измениться. Проверка наличия, бронирование и оплата проходят на сайтах продавцов."}
@@ -212,8 +167,10 @@ export function Footer({ en }: { en: boolean }) {
             : "Фотографии — Unsplash. Яндекс Карты и © участники OpenStreetMap."}
         </p>
       </div>
-      <div className="wrap mt-5 flex gap-6">
-        <a href="/privacy">{en ? "Privacy" : "Конфиденциальность"}</a>
+      <div className="wrap mt-5 flex flex-wrap gap-6">
+        <a href={en ? "/privacy?lang=en" : "/privacy"}>
+          {en ? "Privacy" : "Конфиденциальность"}
+        </a>
         <a href={en ? "/?lang=en#faq" : "/#faq"}>
           {en ? "FAQ" : "Вопросы и ответы"}
         </a>

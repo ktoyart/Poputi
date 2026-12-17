@@ -6,12 +6,13 @@ import { ArrowUpRight, CirclePlay } from "lucide-react";
 import { Header, Button, Tile, Section, Stat, Footer } from "../components/UI";
 import { Effects } from "../components/Controls";
 import { MapArt } from "../components/MapArt";
-export default async function Home({
-  searchParams,
-}: {
-  searchParams: Promise<{ lang?: string }>;
-}) {
-  const en = (await searchParams).lang === "en";
+import { isEnglish, pageMetadata } from "./locale";
+export const generateMetadata = pageMetadata(
+  "Планировщик поездок на карте",
+  "Trip planner",
+);
+export default async function Home() {
+  const en = await isEnglish();
   const cta = (
     <Button href={en ? "/plan?lang=en" : "/plan"}>
       {en ? "Start planning" : "Начать планирование"}
@@ -40,9 +41,13 @@ export default async function Home({
             </p>
             <div className="hero-actions">
               {cta}
-              <a href="#ideas">
+              <a
+                href={
+                  en ? "/plan?sample=0&lang=en#route" : "/plan?sample=0#route"
+                }
+              >
                 <CirclePlay size={21} />
-                {en ? "Trip ideas" : "Идеи поездок"}
+                {en ? "Try a sample trip" : "Пример маршрута"}
               </a>
             </div>
           </div>
@@ -79,7 +84,7 @@ export default async function Home({
                       height={600}
                       sizes="(max-width:767px) 90vw, 31vw"
                       src={src}
-                      alt={title}
+                      alt=""
                     />
                     <span>{en ? "Check prices" : "Узнать цены"}</span>
                   </div>
@@ -119,47 +124,23 @@ export default async function Home({
                 ? [
                     "Choose your city, dates and guests.",
                     "Drag places onto the map or swipe right.",
-                    "Check travel time and confirm your package.",
+                    "Check travel time and book on the seller’s website.",
                   ]
                 : [
                     "Выберите город, даты и количество гостей.",
                     "Перетащите места на карту или смахните карточку вправо.",
-                    "Проверьте время в пути и подтвердите состав поездки.",
+                    "Проверьте время в пути и оформите бронь у продавца.",
                   ]
               ).map((s, i) => (
                 <Stat key={i} value={"0" + (i + 1)} label={s} />
               ))}
             </div>
-            {cta}
-          </Section>
-        </div>
-        <div className="bg-chartreuse">
-          <Section
-            id="numbers"
-            title={en ? "Explore the catalogue" : "Что есть в каталоге"}
-          >
-            <div className="steps">
-              {[String(cities.length), "5", "3"].map((v, i) => (
-                <Stat
-                  key={i}
-                  value={v}
-                  label={
-                    (en
-                      ? ["cities", "sources", "travel modes"]
-                      : [
-                          "город в поиске",
-                          "источников данных",
-                          "способа передвижения",
-                        ])[i]
-                  }
-                />
-              ))}
-            </div>
-            <p>
+            <p className="mb-6 max-w-2xl">
               {en
-                ? "Hotel prices cover the stay. Ticket prices are per person."
-                : "Стоимость отеля указана за весь срок, билета — за одного пассажира."}
+                ? "Use made-up contact details for the sample trip. Confirming a demo booking only saves a record in My trips. Nothing is booked with a seller and you won’t be charged."
+                : "В примере маршрута используйте вымышленные контакты. После подтверждения пробная бронь появится в разделе «Мои поездки». Продавец не получит заказ, деньги не спишутся."}
             </p>
+            {cta}
           </Section>
         </div>
         <Section
@@ -171,6 +152,14 @@ export default async function Home({
                 [
                   "How do I add a stop?",
                   "Drag it to the map or press Add. On mobile, swipe right in Pick mode.",
+                ],
+                [
+                  "How do I share a trip?",
+                  "Open your itinerary and select Share. Anyone with the link can view a copy without your contact details.",
+                ],
+                [
+                  "How is the total calculated?",
+                  "We include the hotel for the entire stay and multiply ticket prices by the number of guests. Places without a price are excluded.",
                 ],
                 [
                   "Is my trip saved?",
@@ -188,11 +177,11 @@ export default async function Home({
                 ],
                 [
                   "Как поделиться поездкой?",
-                  "Откройте маршрут и нажмите «Поделиться». По ссылке видна копия плана без контактов. Для доступа с другого устройства сайт должен быть доступен в сети.",
+                  "Откройте маршрут и нажмите «Поделиться». По ссылке видна копия плана без контактов.",
                 ],
                 [
                   "Как рассчитывается цена?",
-                  "Отель оплачивается за число ночей, билеты и развлечения — за каждого гостя.",
+                  "Стоимость отеля берём за весь срок, цену билета умножаем на число гостей. Места без цены в сумму не входят.",
                 ],
                 [
                   "Где хранится моя поездка?",
@@ -218,7 +207,7 @@ export default async function Home({
               </h2>
               {cta}
             </div>
-            <div className="flex items-center gap-4">
+            <div className="hidden items-center gap-4 md:flex">
               <p className="max-w-40">
                 {en
                   ? "Scan to open the map."

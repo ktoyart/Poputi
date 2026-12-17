@@ -1,5 +1,5 @@
 import { Fly } from "./Fly";
-import { BedDouble, Plane, Ticket } from "lucide-react";
+
 export function MapArt({ en }: { en: boolean }) {
   return (
     <Fly>
@@ -108,27 +108,6 @@ export function MapArt({ en }: { en: boolean }) {
           fill="currentColor"
         />
       </svg>
-      {[Plane, BedDouble, Ticket].map((Icon, i) => (
-        <a
-          key={i}
-          href={"/plan?type=" + [1, 0, 2][i] + (en ? "&lang=en" : "")}
-          className={"marker m" + i}
-          aria-label={
-            [
-              en ? "Flights" : "Билеты",
-              en ? "Hotels" : "Отели",
-              en ? "Activities" : "Развлечения",
-            ][i]
-          }
-        >
-          <Icon size="1.25em" />
-          {
-            (en
-              ? ["Flights", "Hotels", "Museums"]
-              : ["Рейсы", "Отели", "Музеи"])[i]
-          }
-        </a>
-      ))}
     </Fly>
   );
 }

@@ -11,6 +11,16 @@ export const names = {
   air: "Авиасейлс",
   place: "Афиша",
 };
+const englishNames = {
+  hotel: "101Hotels",
+  rail: "Yandex Schedules",
+  train: "Tutu",
+  air: "Aviasales",
+  place: "Afisha",
+};
+export function providerName(provider: keyof typeof names, en: boolean) {
+  return (en ? englishNames : names)[provider];
+}
 const hosts = {
   hotel: "101hotels.com",
   rail: "travel.yandex.ru",

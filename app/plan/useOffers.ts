@@ -92,8 +92,10 @@ function useSource(source: Source, key: string, enabled: boolean) {
     controls.current = {
       more,
       retry() {
-        for (const p of pages)
-          if (p.status === "error" || p.status === "empty") p.due = 0;
+        const incomplete = pages.filter(
+          (p) => p.status === "error" || p.status === "empty",
+        );
+        for (const p of incomplete.length ? incomplete : pages) p.due = 0;
         void run();
       },
     };

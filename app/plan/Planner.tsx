@@ -33,7 +33,7 @@ import { Choice } from "../../components/Choice";
 import { CityChoice } from "./CityChoice";
 import { useOffers } from "./useOffers";
 import { OfferInfo } from "./OfferInfo";
-import { names } from "./offer";
+import { providerName } from "./offer";
 import {
   selected,
   Trip,
@@ -108,7 +108,7 @@ function Listing({
           draggable={false}
           unoptimized={!!p.offer}
           src={p.photo}
-          alt={p.title}
+          alt=""
           width={110}
           height={100}
         />
@@ -209,10 +209,16 @@ export default function Planner({
     bill = useMemo(() => calculate(trip, en), [trip, en]);
   const ids = stops.map((s) => s.id);
   const route = ids.map((id) => chosen[id]);
-  const relevant = groups.filter(
-    (_, i) =>
-      tab === 3 || (tab === 1 ? i === 1 || i === 2 : i === (tab === 2 ? 3 : 0)),
-  );
+  const showOrigin = live && (tab === 1 || tab === 3 || mode);
+  const relevant = groups.filter(({ source }) => {
+    if (tab === 3) return true;
+    if (tab === 0) return source === "hotel";
+    if (tab === 2) return source === "place";
+    return (
+      (source === "air" && kind !== "train") ||
+      (source === "rail" && kind !== "air")
+    );
+  });
   const loading = live && validDates && relevant.some((g) => g.loading);
   const next = relevant.find((g) => g.canLoadMore && !g.loading);
   const [repeat, setRepeat] = useState(false);
@@ -304,6 +310,10 @@ export default function Planner({
     if (!live && sampleId && /^[012]$/.test(sampleId)) {
       back([saved]);
       saved = sample(+sampleId);
+      if (location.hash === "#route")
+        requestAnimationFrame(() =>
+          document.getElementById("route")?.scrollIntoView(),
+        );
     }
     set(saved);
     draw(saved.stops.map((s) => s.id));
@@ -487,6 +497,9 @@ export default function Planner({
             : 0,
     );
   const filtered = results.filter((p) => tab === 3 || p.type === tab);
+  const noResults = !filtered.length && !loading && (!live || validDates);
+  const failedSearch = live && relevant.some((g) => g.failed);
+  const hasFilters = !!(query || kind || stars || max);
   const renderListing = (p: Place, repeat = false) => (
     <Listing
       key={p.id}
@@ -535,6 +548,18 @@ export default function Planner({
     undo,
     redo,
     state,
+    startTrip: () => {
+      pick(false);
+      expand(2);
+      requestAnimationFrame(() => {
+        const sheet = sheetRef.current;
+        sheet?.scrollTo(0, 0);
+        sheet?.scrollIntoView({ block: "start" });
+        sheet
+          ?.querySelector<HTMLButtonElement>(".tabs [aria-pressed=true]")
+          ?.focus({ preventScroll: true });
+      });
+    },
     book: () => {
       if (start < day()) {
         say(t("Обновите даты поездки", "Update travel dates"));
@@ -571,10 +596,10 @@ export default function Planner({
         <div
           className={
             (mode ? "filters picking" : "filters") +
-            (live ? " liveFilters" : "")
+            (showOrigin ? " liveFilters" : "")
           }
         >
-          {live && (
+          {showOrigin && (
             <label>
               {t("Откуда", "From")}
               <CityChoice
@@ -725,7 +750,7 @@ export default function Planner({
                     e.currentTarget.dataset.moved = "1";
                   }
                 }}
-                aria-label="Развернуть список"
+                aria-label={t("Изменить высоту списка", "Resize results")}
                 onClick={(e) => {
                   if (e.currentTarget.dataset.moved) {
                     delete e.currentTarget.dataset.moved;
@@ -765,7 +790,7 @@ export default function Planner({
               {extra && (
                 <div className="extras">
                   <input
-                    aria-label="Цена до"
+                    aria-label={t("Цена до", "Max price")}
                     type="number"
                     min={0}
                     value={max}
@@ -846,7 +871,8 @@ export default function Planner({
                         "Выберите даты в ближайшие два года",
                         "Choose dates within the next two years",
                       )
-                    : relevant.map(
+                    : !noResults &&
+                      relevant.map(
                         ({
                           source,
                           items,
@@ -855,8 +881,11 @@ export default function Planner({
                           retry,
                         }) => (
                           <span key={source}>
-                            {names[items[0]?.data.provider ?? source]} ·{" "}
-                            {items.length > 0 && items.length}
+                            {providerName(
+                              items[0]?.data.provider ?? source,
+                              en,
+                            )}{" "}
+                            · {items.length > 0 && items.length}
                             {fetching ? (
                               items.length > 0 ? (
                                 t(" · обновляем…", " · updating…")
@@ -892,7 +921,7 @@ export default function Planner({
                           : tab === 1
                             ? t("Проверяем билеты", "Checking tickets")
                             : tab === 2
-                              ? t("Ищем музеи", "Finding museums")
+                              ? t("Ищем развлечения", "Finding activities")
                               : t("Подбираем варианты", "Finding options")
                       }
                     />
@@ -937,7 +966,7 @@ export default function Planner({
                     title={t("Проверяем предложения", "Checking offers")}
                   />
                 )}
-                {next && !loading && (
+                {next && !loading && !noResults && (
                   <button className="secondary w-full" onClick={next.more}>
                     {t("Показать ещё", "Show more")}
                   </button>
@@ -958,16 +987,51 @@ export default function Planner({
                     </div>
                   </>
                 )}
-                {!filtered.length &&
-                  !loading &&
-                  (!live || all.some((p) => tab === 3 || p.type === tab)) && (
-                    <p className="py-5">
-                      {t("Ничего не найдено.", "No results.")}{" "}
-                      <button className="underline" onClick={reset}>
-                        {t("Сбросить", "Reset")}
-                      </button>
+                {noResults && (
+                  <div className="py-4" role="status">
+                    <strong>
+                      {failedSearch
+                        ? t("Ошибка поиска", "Search failed")
+                        : t("Ничего не найдено", "No results found")}
+                    </strong>
+                    <p className="my-3 text-sm">
+                      {failedSearch
+                        ? t(
+                            "Не удалось получить предложения. Проверьте подключение и повторите поиск.",
+                            "Couldn’t load offers. Check your connection and try again.",
+                          )
+                        : hasFilters
+                          ? t(
+                              "Измените запрос или сбросьте фильтры.",
+                              "Try another search or clear the filters.",
+                            )
+                          : t(
+                              "Попробуйте другие даты или выберите другой город.",
+                              "Try different dates or choose another city.",
+                            )}
                     </p>
-                  )}
+                    <div className="flex flex-wrap gap-3">
+                      {live && (
+                        <button
+                          className="secondary"
+                          onClick={() => relevant.forEach((g) => g.retry())}
+                        >
+                          {t("Повторить", "Retry")}
+                        </button>
+                      )}
+                      {hasFilters && (
+                        <button className="underline" onClick={reset}>
+                          {t("Сбросить фильтры", "Clear filters")}
+                        </button>
+                      )}
+                      {next && !failedSearch && (
+                        <button className="underline" onClick={next.more}>
+                          {t("Показать ещё", "Show more")}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
               </motion.div>
             </aside>
             <MapDrop
@@ -1055,7 +1119,7 @@ export default function Planner({
               height={210}
               unoptimized={!!detail.offer}
               src={detail.photo}
-              alt={detail.title}
+              alt=""
             />
             {detail.offer ? (
               <>

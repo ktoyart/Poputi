@@ -14,16 +14,9 @@ export function Art({ index: i }: { index: number }) {
           <g transform="matrix(1 .11 0 1 77 17)">
             <rect y="11" width="116" height="48" rx="8" fill="#ff6926" />
             <rect x="-5" y="12" width="116" height="48" rx="8" fill="#ffa680" />
-            <text
-              x="53"
-              y="47"
-              textAnchor="middle"
-              fontSize="31"
-              fontWeight="900"
-              fill="#190066"
-            >
-              HOTEL
-            </text>
+            {[20, 53, 86].map((x) => (
+              <circle key={x} cx={x} cy="36" r="7" fill="#190066" />
+            ))}
           </g>
           {Array.from({ length: 15 }, (_, j) => {
             const x = j % 5,

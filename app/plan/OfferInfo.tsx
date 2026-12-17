@@ -1,4 +1,4 @@
-import { names, timestamp, unit, type Quote } from "./offer";
+import { providerName, timestamp, unit, type Quote } from "./offer";
 export function Seller({ q, en }: { q: Quote; en: boolean }) {
   const action =
     q.provider === "place"
@@ -23,7 +23,7 @@ export function Seller({ q, en }: { q: Quote; en: boolean }) {
       target="_blank"
       rel="noopener noreferrer"
     >
-      {action} · {names[q.provider]} ↗
+      {action} · {providerName(q.provider, en)} ↗
     </a>
   );
 }

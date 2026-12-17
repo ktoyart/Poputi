@@ -196,7 +196,7 @@ export function Account({ en, user }: { en: boolean; user: Member | null }) {
                   className="btn"
                   href={en ? "/bookings?lang=en" : "/bookings"}
                 >
-                  {t("Мои брони", "My bookings")}
+                  {t("Мои поездки", "My trips")}
                 </a>
                 <button disabled={busy} className="secondary">
                   <LogOut size={18} />
@@ -286,7 +286,11 @@ export function Account({ en, user }: { en: boolean; user: Member | null }) {
                     "Для входа и сохранения поездок нужны ",
                     "Sign-in and saved trips require ",
                   )}
-                  <a className="underline" href="/privacy" target="_blank">
+                  <a
+                    className="underline"
+                    href={en ? "/privacy?lang=en" : "/privacy"}
+                    target="_blank"
+                  >
                     cookie
                   </a>
                   .

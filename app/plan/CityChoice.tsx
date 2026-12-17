@@ -21,7 +21,8 @@ export function CityChoice({
     () =>
       cities.slice(0, demo ? demoCount : undefined).flatMap(([ru, eng], i) => {
         if (i === exclude) return [];
-        const hint = en ? latin(regions[i]) : regions[i];
+        const hint =
+          regions[i] === ru ? undefined : en ? latin(regions[i]) : regions[i];
         return [
           {
             value: String(i),

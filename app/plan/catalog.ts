@@ -1,4 +1,5 @@
-import { names, unit, type Offer } from "./offer";
+import { latin } from "./cities";
+import { providerName, unit, type Offer } from "./offer";
 import { photos } from "./photos";
 export { cities } from "./cities";
 export const types = (en: boolean) =>
@@ -171,7 +172,7 @@ export function items(city: number, en: boolean) {
               "/photos/1631775866694-fe340840cc52.jpg",
             ][city]
           : photos[id],
-      area: areas[id],
+      area: en ? latin(areas[id]) : areas[id],
       time,
       minutes: [30, 30, 30, 15, 120, 120, 30, 30, 90, 90][id],
       capacity: [4, 2, 4, 4, 4, 4, 4, 3, 3, 4][id],
@@ -193,7 +194,7 @@ export function fromOffer(offer: Offer, en: boolean): Place {
     price: q.price ?? 0,
     lat: q.lat,
     lng: q.lng,
-    category: names[q.provider],
+    category: providerName(q.provider, en),
     area: q.address,
     detail: q.detail,
     rating: q.rating ?? 0,

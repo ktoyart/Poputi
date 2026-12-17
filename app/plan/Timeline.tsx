@@ -21,7 +21,15 @@ import { useState, useEffect } from "react";
 import { Trip, Summary, selected } from "./model";
 import { money } from "./catalog";
 import { post } from "./Checkout";
-function Row({ id, children }: { id: number; children: React.ReactNode }) {
+function Row({
+  id,
+  en,
+  children,
+}: {
+  id: number;
+  en: boolean;
+  children: React.ReactNode;
+}) {
   const { attributes, listeners, setNodeRef, transform, transition } =
     useSortable({ id: "s" + id });
   return (
@@ -34,7 +42,7 @@ function Row({ id, children }: { id: number; children: React.ReactNode }) {
         className="touch-none"
         {...attributes}
         {...listeners}
-        aria-label="Переместить"
+        aria-label={en ? "Move" : "Переместить"}
       >
         <GripVertical size={18} />
       </button>
@@ -53,6 +61,7 @@ export function Timeline({
   undo,
   redo,
   book,
+  startTrip,
   state,
 }: {
   trip: Trip;
@@ -65,6 +74,7 @@ export function Timeline({
   undo: () => void;
   redo: () => void;
   book: () => void;
+  startTrip: () => void;
   state: string;
 }) {
   const t = (r: string, e: string) => (en ? e : r);
@@ -97,7 +107,8 @@ export function Timeline({
     <section ref={setNodeRef} className={"panel timeline " + state} id="route">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto text-2xl">
-          {t("Мой маршрут", "My trip")} · {stops.length}
+          {t("Мой маршрут", "My trip")}
+          {stops.length > 0 && " · " + stops.length}
         </h2>
         <button
           aria-label={t("Отменить", "Undo")}
@@ -107,7 +118,7 @@ export function Timeline({
           <Undo2 size={19} />
         </button>
         <button
-          aria-label={t("Повторить", "Redo")}
+          aria-label={t("Повторить изменение", "Redo")}
           disabled={!history[1]}
           onClick={redo}
         >
@@ -126,12 +137,17 @@ export function Timeline({
         />
       </div>
       {!stops.length && (
-        <p className="my-5">
-          {t(
-            "Перетащите карточку сюда или нажмите «В маршрут».",
-            "Drag a card here or press Add.",
-          )}
-        </p>
+        <div>
+          <p className="my-5">
+            {t(
+              "Перетащите карточку сюда или нажмите «В маршрут».",
+              "Drag a card here or press Add.",
+            )}
+          </p>
+          <button className="btn" onClick={startTrip}>
+            {t("Добавить первое место", "Add your first stop")}
+          </button>
+        </div>
       )}
       <SortableContext items={stops.map((s) => "s" + s.id)}>
         {stops.map((s, i) => {
@@ -163,7 +179,7 @@ export function Timeline({
                   {Math.ceil(leg.durationSec / 60)} {t("мин", "min")}
                 </small>
               )}
-              <Row id={s.id}>
+              <Row en={en} id={s.id}>
                 <div className="min-w-36 flex-1">
                   <span className={"tag tone" + p.type}>{p.category}</span>
                   <h3 className="mt-2">{p.title}</h3>
@@ -223,21 +239,21 @@ export function Timeline({
                 </b>
                 <div className="flex">
                   <button
-                    aria-label="Выше"
+                    aria-label={t("Выше", "Move up")}
                     disabled={!i}
                     onClick={() => move(i, -1)}
                   >
                     <ArrowUp size={18} />
                   </button>
                   <button
-                    aria-label="Ниже"
+                    aria-label={t("Ниже", "Move down")}
                     disabled={i === stops.length - 1}
                     onClick={() => move(i, 1)}
                   >
                     <ArrowDown size={18} />
                   </button>
                   <button
-                    aria-label="Удалить"
+                    aria-label={t("Удалить", "Remove")}
                     onClick={() =>
                       commit({
                         ...trip,
@@ -324,7 +340,7 @@ export function Timeline({
                     className="underline"
                     href={"/bookings" + (en ? "?lang=en" : "") + "#" + saved}
                   >
-                    {t("Мои брони", "Bookings")}
+                    {t("Мои поездки", "My trips")}
                   </a>
                 )}
                 <button
@@ -332,7 +348,11 @@ export function Timeline({
                     warn(false);
                     try {
                       const r = await post({ action: "share", trip });
-                      const url = location.origin + "/trip/" + r.id;
+                      const url =
+                        location.origin +
+                        "/trip/" +
+                        r.id +
+                        (en ? "?lang=en" : "");
                       set(url);
                       navigator.clipboard?.writeText(url).catch(() => {});
                     } catch {
@@ -369,37 +389,31 @@ export function Timeline({
               {t("Не удалось сохранить маршрут", "Sharing failed")}
             </p>
           )}
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
+            <motion.b
+              key={bill.total.amount}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="font-mono text-3xl"
+            >
+              {live
+                ? bill.total.amount
+                  ? t("от ", "from ") + money(bill.total.amount)
+                  : "—"
+                : money(bill.total.amount)}
+            </motion.b>
+            {live ? (
+              <button className="btn" onClick={book}>
+                {t("К бронированию", "Booking options")}
+              </button>
+            ) : (
+              <button disabled={!storageEnabled} className="btn" onClick={book}>
+                {t("Оформить бронь", "Book")}
+              </button>
+            )}
+          </div>
         </>
       )}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-        <motion.b
-          key={bill.total.amount}
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="font-mono text-3xl"
-        >
-          {live && stops.length > 0
-            ? bill.total.amount
-              ? t("от ", "from ") + money(bill.total.amount)
-              : "—"
-            : money(bill.total.amount)}
-        </motion.b>
-        {live ? (
-          stops.length > 0 && (
-            <button className="btn" onClick={book}>
-              {t("К бронированию", "Booking options")}
-            </button>
-          )
-        ) : (
-          <button
-            disabled={!stops.length || !storageEnabled}
-            className="btn"
-            onClick={book}
-          >
-            {t("Оформить бронь", "Book")}
-          </button>
-        )}
-      </div>
     </section>
   );
 }

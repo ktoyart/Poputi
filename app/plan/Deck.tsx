@@ -42,7 +42,7 @@ function Face({
         draggable={false}
         unoptimized={!!p.offer}
         src={p.photo}
-        alt={p.title}
+        alt=""
         fill
         sizes="640px"
       />

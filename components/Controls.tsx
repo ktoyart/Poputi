@@ -50,9 +50,6 @@ export function Dropdown({
   );
 }
 export function Language({ en }: { en: boolean }) {
-  useEffect(() => {
-    document.documentElement.lang = en ? "en" : "ru";
-  }, [en]);
   return (
     <Dropdown label={en ? "EN" : "RU"} kind="lang">
       {["Русский", "English"].map((l, i) => (

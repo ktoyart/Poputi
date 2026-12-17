@@ -1054,6 +1054,17 @@ export default function Planner({
             <Deck
               key={searchKey}
               loading={live && validDates && groups.some((g) => g.loading)}
+              failed={live && validDates && groups.some((g) => g.failed)}
+              retry={
+                live &&
+                validDates &&
+                groups.some((g) => g.failed || !g.items.length)
+                  ? () =>
+                      groups
+                        .filter((g) => g.failed || !g.items.length)
+                        .forEach((g) => g.retry())
+                  : undefined
+              }
               more={(type) => {
                 if (!selection && (type === 0 || type === 2))
                   groups[type === 0 ? 0 : 3].more();

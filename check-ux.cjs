@@ -13,7 +13,7 @@ const base = process.env.TEST_URL || "http://127.0.0.1:3000";
       waitUntil: "domcontentloaded",
     });
     assert.equal(response.status(), 200);
-    assert.doesNotMatch(await response.text(), /Загружаем поездку/);
+    assert.doesNotMatch(await response.text(), /Загружаем поездку|Мои брони/);
   };
   const button = (name) => page.getByRole("button", { name, exact: true });
   try {

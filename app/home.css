@@ -135,7 +135,7 @@
   object-position: center 17%;
 }
 .idea:nth-child(3) img {
-  object-position: center 24%;
+  object-position: center 17%;
 }
 .idea:hover img {
   transform: scale(1.045);
@@ -425,5 +425,11 @@
     width: 100%;
     font-size: 15px;
     gap: 8px;
+  }
+}
+
+@media (pointer: coarse) and (max-height: 540px) {
+  .start .qr {
+    display: none;
   }
 }

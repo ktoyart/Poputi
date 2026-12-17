@@ -102,6 +102,7 @@ export default async function Home() {
               >
                 <Image
                   fill
+                  loading="eager"
                   sizes="(max-width: 700px) 94vw, 32vw"
                   src={src}
                   alt=""
@@ -219,7 +220,7 @@ export default async function Home() {
               {t("Открыть планировщик", "Open planner")}
             </Button>
           </div>
-          <div className="hidden items-center gap-5 md:flex">
+          <div className="qr hidden items-center gap-5 md:flex">
             <p className="max-w-40">
               {t(
                 "Откройте карту на телефоне по QR-коду",

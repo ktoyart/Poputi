@@ -75,6 +75,12 @@ const base = process.env.TEST_URL || "http://127.0.0.1:3000";
     );
     await page.getByText("Ошибка поиска", { exact: true }).waitFor();
     assert.doesNotMatch(await page.locator("#route").innerText(), /0\s*₽/);
+    await button("Подбор").click();
+    await page
+      .locator(".deck")
+      .getByText("Ошибка поиска.", { exact: false })
+      .waitFor();
+    await button("На карту").click();
     await button("Добавить первое место").click();
     await page.locator(".sheet.level2").waitFor();
     fail = false;
@@ -90,13 +96,24 @@ const base = process.env.TEST_URL || "http://127.0.0.1:3000";
     await open("/plan?demo=1");
     await page.locator("main[aria-busy=false]").waitFor();
     const card = page.locator(".handle").first();
+    const recalculated = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/route") &&
+        r.request().postDataJSON()?.stops.length === 1 &&
+        r.ok(),
+    );
     await card.dragTo(page.locator(".city"), {
       targetPosition: { x: 80, y: 112 },
       steps: 20,
     });
+    await recalculated;
     await page.locator("#route").getByText("Дом на Неве").waitFor();
     await button("Билеты").click();
-    await button("В маршрут").first().click();
+    await page
+      .locator(".result")
+      .filter({ hasText: "Рейс в Пулково" })
+      .getByRole("button", { name: "В маршрут" })
+      .click();
     await button("Ниже").first().click();
     assert.equal(
       await page.locator(".stop h3").first().innerText(),
@@ -139,7 +156,10 @@ const base = process.env.TEST_URL || "http://127.0.0.1:3000";
       if (path.includes("plan"))
         await page.locator("main[aria-busy=false]").waitFor();
       for (const width of [320, 390, 768, 1024, 1440]) {
-        await page.setViewportSize({ width, height: 900 });
+        await page.setViewportSize({
+          width,
+          height: width === 1440 ? 1000 : 900,
+        });
         assert.equal(
           await page.evaluate(() => document.documentElement.scrollWidth),
           width,
@@ -148,9 +168,21 @@ const base = process.env.TEST_URL || "http://127.0.0.1:3000";
         if (process.env.UX_SCREENSHOTS && [320, 390, 1440].includes(width)) {
           const name =
             path.slice(1).split("?")[0] || (path === "/" ? "home" : "english");
+          if (path === "/" || path === "/?lang=en")
+            await page
+              .locator("main img")
+              .evaluateAll((images) =>
+                Promise.all(images.map((image) => image.decode())),
+              );
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+            await new Promise((resolve) =>
+              requestAnimationFrame(() => requestAnimationFrame(resolve)),
+            );
+          });
           await page.screenshot({
             path: "/tmp/poputi-ux-" + name + width + ".png",
-            fullPage: true,
+            animations: "disabled",
           });
         }
       }

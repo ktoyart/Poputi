@@ -68,10 +68,14 @@ export function Deck({
   details,
   undo,
   loading,
+  failed,
+  retry,
   more,
   backToMap,
 }: {
   loading: boolean;
+  failed: boolean;
+  retry?: () => void;
   more: (type: number) => void;
   backToMap: () => void;
   places: Place[];
@@ -186,9 +190,18 @@ export function Deck({
             />
           ) : (
             <p className="panel">
-              {en
-                ? "No more options in this selection."
-                : "В этой подборке больше нет вариантов."}{" "}
+              {failed
+                ? en
+                  ? "Search failed."
+                  : "Ошибка поиска."
+                : en
+                  ? "No more options in this selection."
+                  : "В этой подборке больше нет вариантов."}{" "}
+              {retry && (
+                <button className="secondary" onClick={retry}>
+                  {en ? "Retry" : "Повторить"}
+                </button>
+              )}{" "}
               <button className="underline" onClick={backToMap}>
                 {en ? "Back to map" : "Вернуться к карте"}
               </button>

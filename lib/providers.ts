@@ -407,14 +407,13 @@ function search(provider: Source | "train", s: Search) {
   if (cache.size >= 100) cache.delete(cache.keys().next().value!);
   const entry = { until: now + 300000, result };
   cache.set(key, entry);
-  result.then(
-    (rows) => {
-      if (!rows.length) entry.until = now + 30000;
-    },
-    () => {
-      entry.until = now + 30000;
-    },
-  );
+  // Share in-flight requests, but allow an immediate retry after an error or empty result.
+  function evict() {
+    if (cache.get(key) === entry) cache.delete(key);
+  }
+  result.then((rows) => {
+    if (!rows.length) evict();
+  }, evict);
   return result;
 }
 export async function offers(provider: Source, s: Search) {
